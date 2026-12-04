@@ -4,6 +4,8 @@ namespace App\Filament\Pages;
 
 use App\Models\CkpKipapp;
 use App\Models\NilaiPegawai;
+use App\Models\Pegawai;
+use App\Models\PeriodeTahun;
 use App\Models\User;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -64,7 +66,7 @@ class MonitoringCkpKipapp extends Page
 
     public function mount(): void
     {
-        $active = \App\Models\PeriodeTahun::where('is_active', true)->first();
+        $active = PeriodeTahun::where('is_active', true)->first();
         $this->tahun = $active ? $active->tahun : (int) now()->year;
     }
 
@@ -73,7 +75,7 @@ class MonitoringCkpKipapp extends Page
      */
     public function getAvailableYearsProperty(): array
     {
-        return \App\Models\PeriodeTahun::pluck('tahun', 'tahun')->toArray();
+        return PeriodeTahun::pluck('tahun', 'tahun')->toArray();
     }
 
     /**
@@ -133,10 +135,10 @@ class MonitoringCkpKipapp extends Page
             foreach ($this->bulanList as $bulanNum => $bulanName) {
                 // Berapa banyak pegawai yang sudah dinilai oleh ketua tim ini?
                 $jumlahDinilai = $ketuaRecords->where('bulan', $bulanNum)->count();
-                
+
                 // Cek apakah ketua tim ini punya pemetaan bawahan khusus
-                $assignedCount = \App\Models\Pegawai::where('penilai_id', $ketuaTim->id)->count();
-                
+                $assignedCount = Pegawai::where('penilai_id', $ketuaTim->id)->count();
+
                 // Jika punya bawahan, targetnya adalah jumlah bawahan. Jika tidak (sistem terbuka), targetnya adalah total semua pegawai.
                 $target = ($assignedCount > 0) ? $assignedCount : $totalPegawai;
 
@@ -171,14 +173,14 @@ class MonitoringCkpKipapp extends Page
         return $pegawais->map(function ($pegawaiUser) use ($nilaiRecords, $totalPenilai) {
             $pegawaiModel = $pegawaiUser->pegawai;
             $assignedPenilaiId = $pegawaiModel?->penilai_id;
-            
+
             $pegawaiNilai = $nilaiRecords->where('user_id', $pegawaiUser->id);
 
             $status = [];
             foreach ($this->bulanList as $bulanNum => $bulanName) {
                 // Hitung total penilai yang sudah menilai pegawai ini
                 $jumlahAktual = $pegawaiNilai->where('bulan', $bulanNum)->count();
-                
+
                 // Jika pegawai ini sudah ditugaskan ke penilai tertentu, targetnya 1.
                 // Jika belum dipetakan (terbuka), targetnya adalah seluruh ketua tim.
                 $target = $assignedPenilaiId ? 1 : $totalPenilai;

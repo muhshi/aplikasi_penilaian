@@ -2,10 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use App\Models\User;
+use Spatie\Permission\PermissionRegistrar;
 
 class ShieldSeeder extends Seeder
 {
@@ -16,7 +17,7 @@ class ShieldSeeder extends Seeder
     public function run(): void
     {
         // Reset cached roles and permissions
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         // =====================================================
         // 1. Generate semua permission
@@ -110,12 +111,31 @@ class ShieldSeeder extends Seeder
         ]);
         $pegawai->syncPermissions($pegawaiPermissions);
 
+        // --- Viewer: hanya ViewAny & View ---
+        $viewerPermissions = array_values(array_filter(
+            $allPermissions,
+            fn (string $name): bool => str_starts_with($name, 'View:') || str_starts_with($name, 'ViewAny:')
+        ));
+
+        $viewer = Role::firstOrCreate([
+            'name' => 'viewer',
+            'guard_name' => 'web',
+        ]);
+        $viewer->syncPermissions($viewerPermissions);
+
         // =====================================================
-        // 3. Assign super_admin role ke user admin
+        // 3. Assign role ke admin & super_admin pegawai
         // =====================================================
         $admin = User::where('email', 'admin@gmail.com')->first();
-        if ($admin && !$admin->hasRole('super_admin')) {
-            $admin->assignRole('super_admin');
+        if ($admin) {
+            $admin->syncRoles([$viewer]);
+        }
+
+        foreach (['abdul.muhshi@bps.go.id', 'muammal.adib@bps.go.id'] as $superAdminEmail) {
+            $pegawaiAdmin = User::where('email', $superAdminEmail)->first();
+            if ($pegawaiAdmin && ! $pegawaiAdmin->hasRole('super_admin')) {
+                $pegawaiAdmin->assignRole('super_admin');
+            }
         }
 
         $this->command->info('✅ Shield roles & permissions seeded successfully!');
@@ -125,6 +145,7 @@ class ShieldSeeder extends Seeder
                 ['super_admin', $superAdmin->permissions()->count()],
                 ['ketua_tim', $ketuaTim->permissions()->count()],
                 ['pegawai', $pegawai->permissions()->count()],
+                ['viewer', $viewer->permissions()->count()],
             ]
         );
     }
@@ -178,6 +199,6 @@ class ShieldSeeder extends Seeder
      */
     private function permissionsFor(string $model, array $actions): array
     {
-        return array_map(fn(string $action) => "{$action}:{$model}", $actions);
+        return array_map(fn (string $action) => "{$action}:{$model}", $actions);
     }
 }

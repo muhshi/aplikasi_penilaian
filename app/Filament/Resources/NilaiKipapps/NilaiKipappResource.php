@@ -46,8 +46,8 @@ class NilaiKipappResource extends Resource
         $query = parent::getEloquentQuery();
         $user = auth()->user();
 
-        // 1. Super Admin & Ketua Tim bisa melihat semua data (Global Monitoring)
-        if ($user?->hasAnyRole(['super_admin', 'ketua_tim'])) {
+        // 1. Super Admin, Ketua Tim & Viewer bisa melihat semua data (Global Monitoring)
+        if ($user?->hasAnyRole(['super_admin', 'ketua_tim', 'viewer'])) {
             return $query;
         }
 

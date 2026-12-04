@@ -2,15 +2,19 @@
 
 namespace App\Filament\Resources\NilaiPegawais\Pages;
 
+use App\Exports\NilaiPegawaiExport;
 use App\Filament\Resources\NilaiPegawais\NilaiPegawaiResource;
 use App\Filament\Resources\NilaiPegawais\Widgets\NilaiPegawaiRekapWidget;
-use App\Models\NilaiPegawai;
-use App\Models\User;
+use App\Imports\NilaiPegawaiImport;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Placeholder;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ListNilaiPegawais extends ListRecords
 {
@@ -21,7 +25,7 @@ class ListNilaiPegawais extends ListRecords
         $user = auth()->user();
 
         return array_filter([
-            $user?->hasRole('super_admin') ? \Filament\Actions\Action::make('import')
+            $user?->hasRole('super_admin') ? Action::make('import')
                 ->label('Import CSV')
                 ->color('warning')
                 ->icon('heroicon-o-arrow-up-tray')
@@ -36,13 +40,13 @@ class ListNilaiPegawais extends ListRecords
                             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                         ])
                         ->required(),
-                        //->helperText('Format: nip, bulan, tahun, kualitas, kuantitas, perilaku.'),
-                    \Filament\Forms\Components\Placeholder::make('download_template')
+                    // ->helperText('Format: nip, bulan, tahun, kualitas, kuantitas, perilaku.'),
+                    Placeholder::make('download_template')
                         ->label('')
-                        ->content(new \Illuminate\Support\HtmlString('
+                        ->content(new HtmlString('
                             <div style="font-size: 0.875rem; color: rgb(107 114 128);">
                                 Download template: 
-                                <a href="' . route('download.template.nilai_pegawai') . '" 
+                                <a href="'.route('download.template.nilai_pegawai').'" 
                                    style="color: rgb(59 130 246); text-decoration: none;"
                                    onmouseover="this.style.textDecoration=\'underline\'"
                                    onmouseout="this.style.textDecoration=\'none\'">
@@ -52,12 +56,12 @@ class ListNilaiPegawais extends ListRecords
                         ')),
                 ])
                 ->action(function (array $data) {
-                    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                    $disk = Storage::disk('local');
                     $filePath = $disk->path($data['file']);
 
                     try {
-                        \Maatwebsite\Excel\Facades\Excel::import(
-                            new \App\Imports\NilaiPegawaiImport,
+                        Excel::import(
+                            new NilaiPegawaiImport,
                             $filePath
                         );
 
@@ -69,7 +73,7 @@ class ListNilaiPegawais extends ListRecords
                     } catch (\Exception $e) {
                         Notification::make()
                             ->title('Import gagal')
-                            ->body('Terjadi kesalahan: ' . $e->getMessage())
+                            ->body('Terjadi kesalahan: '.$e->getMessage())
                             ->danger()
                             ->send();
                     } finally {
@@ -77,18 +81,18 @@ class ListNilaiPegawais extends ListRecords
                         $disk->delete($data['file']);
                     }
                 }) : null,
-            \Filament\Actions\Action::make('export')
+            Action::make('export')
                 ->label('Export Excel')
                 ->color('success')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->visible(fn() => $user?->hasAnyRole(['super_admin', 'ketua_tim']))
+                ->visible(fn () => $user?->hasAnyRole(['super_admin', 'ketua_tim', 'viewer']))
                 ->action(function () {
-                    return \Maatwebsite\Excel\Facades\Excel::download(
-                        new \App\Exports\NilaiPegawaiExport,
-                        'nilai-pegawai-' . now()->format('Y-m-d') . '.xlsx'
+                    return Excel::download(
+                        new NilaiPegawaiExport,
+                        'nilai-pegawai-'.now()->format('Y-m-d').'.xlsx'
                     );
                 }),
-            CreateAction::make(),
+            CreateAction::make()->visible(fn () => $user?->can('Create:NilaiPegawai') ?? false),
         ]);
     }
 
