@@ -354,27 +354,23 @@ class NilaiPegawaiImportExportTest extends TestCase
         $widgetsMethod = new ReflectionMethod(ListNilaiPegawais::class, 'getHeaderWidgets');
         $page = new ListNilaiPegawais;
 
-        // Ketua Tim: sees input_cepat, download_template, import, export, create
+        // Ketua Tim: sees input_cepat, import (contains download template inside modal), export (no manual create)
         $this->actingAs($ketuaTim);
         $actions = $actionsMethod->invoke($page);
         $actionNames = array_map(fn ($action) => $action->getName(), $actions);
 
-        $this->assertSame(['input_cepat', 'download_template', 'import', 'export', 'create'], $actionNames);
+        $this->assertSame(['input_cepat', 'import', 'export'], $actionNames);
         $this->assertTrue($actions[0]->isVisible());
         $this->assertTrue($actions[1]->isVisible());
         $this->assertTrue($actions[2]->isVisible());
-        $this->assertTrue($actions[3]->isVisible());
-        $this->assertTrue($actions[4]->isVisible());
         $this->assertSame([NilaiPegawaiRekapWidget::class], $widgetsMethod->invoke($page));
 
-        // Viewer: sees export and widget, NOT input_cepat / download_template / import / create
+        // Viewer: sees export and widget, NOT input_cepat / import
         $this->actingAs($viewer);
         $viewerActions = $actionsMethod->invoke($page);
         $this->assertFalse($viewerActions[0]->isVisible());
         $this->assertFalse($viewerActions[1]->isVisible());
-        $this->assertFalse($viewerActions[2]->isVisible());
-        $this->assertTrue($viewerActions[3]->isVisible());
-        $this->assertFalse($viewerActions[4]->isVisible());
+        $this->assertTrue($viewerActions[2]->isVisible());
         $this->assertSame([NilaiPegawaiRekapWidget::class], $widgetsMethod->invoke($page));
 
         // Pegawai: widget hidden

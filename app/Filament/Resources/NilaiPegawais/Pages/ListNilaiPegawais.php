@@ -3,21 +3,20 @@
 namespace App\Filament\Resources\NilaiPegawais\Pages;
 
 use App\Exports\NilaiPegawaiExport;
-use App\Exports\NilaiPegawaiTemplateExport;
 use App\Filament\Resources\NilaiPegawais\NilaiPegawaiResource;
 use App\Filament\Resources\NilaiPegawais\Widgets\NilaiPegawaiRekapWidget;
 use App\Imports\NilaiPegawaiImport;
 use App\Support\PeriodeHelper;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListNilaiPegawais extends ListRecords
@@ -38,60 +37,69 @@ class ListNilaiPegawais extends ListRecords
                     : null)
                 ->visible(fn (): bool => $user?->hasAnyRole(['super_admin', 'ketua_tim']) ?? false),
 
-            Action::make('download_template')
-                ->label('Template Excel')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('info')
-                ->visible(fn (): bool => $user?->hasAnyRole(['super_admin', 'ketua_tim']) ?? false)
-                ->modalHeading('Download Template Nilai Pegawai')
-                ->modalDescription('Template sudah berisi daftar pegawai aktif, periode terpilih, nilai eksisting (jika ada), dan formula Nilai Akhir otomatis.')
-                ->modalSubmitActionLabel('Download Template')
-                ->schema([
-                    Select::make('tahun')
-                        ->label('Tahun')
-                        ->options(fn (): array => PeriodeHelper::availableYears())
-                        ->default(fn (): int => PeriodeHelper::activeYear())
-                        ->required()
-                        ->live()
-                        ->afterStateUpdated(function (Set $set, mixed $state): void {
-                            if (is_numeric($state)) {
-                                $set('bulan', PeriodeHelper::defaultPeriodForYear((int) $state, excludeAnnual: true));
-                            }
-                        }),
-
-                    Select::make('bulan')
-                        ->label('Periode / Bulan')
-                        ->options(function (Get $get): array {
-                            $tahun = $get('tahun');
-                            $resolvedYear = is_numeric($tahun) ? (int) $tahun : PeriodeHelper::activeYear();
-
-                            return PeriodeHelper::periodOptionsForYear($resolvedYear, excludeAnnual: true);
-                        })
-                        ->default(fn (): string => PeriodeHelper::defaultPeriodForYear(PeriodeHelper::activeYear(), excludeAnnual: true))
-                        ->required(),
-                ])
-                ->action(function (array $data) {
-                    $tahun = (int) ($data['tahun'] ?? PeriodeHelper::activeYear());
-                    $bulan = (string) ($data['bulan'] ?? PeriodeHelper::defaultPeriodForYear($tahun, excludeAnnual: true));
-                    $slugBulan = Str::slug($bulan);
-
-                    return Excel::download(
-                        new NilaiPegawaiTemplateExport($tahun, $bulan, auth()->id()),
-                        "template-nilai-pegawai-{$tahun}-{$slugBulan}.xlsx"
-                    );
-                }),
-
             Action::make('import')
                 ->label('Import Excel')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('warning')
                 ->visible(fn (): bool => $user?->hasAnyRole(['super_admin', 'ketua_tim']) ?? false)
                 ->modalHeading('Import Nilai Pegawai dari Excel')
-                ->modalDescription('Unggah file hasil pengisian Template Excel. Baris yang nilainya kosong dilewati otomatis dan tidak disimpan sebagai 0.')
+                ->modalDescription('Download template yang sudah terisi daftar pegawai aktif, isi nilainya di Excel, lalu unggah kembali. Baris kosong dilewati otomatis.')
                 ->modalSubmitActionLabel('Import Sekarang')
                 ->schema([
+                    Section::make('1. Download Template Excel')
+                        ->description('Pilih tahun & periode lalu klik tombol di kanan untuk mengunduh template siap isi.')
+                        ->compact()
+                        ->headerActions([
+                            Action::make('download_template')
+                                ->label('Download Template')
+                                ->icon('heroicon-o-document-arrow-down')
+                                ->color('info')
+                                ->size('sm')
+                                ->url(function (Get $get): string {
+                                    $tahun = is_numeric($get('template_tahun'))
+                                        ? (int) $get('template_tahun')
+                                        : PeriodeHelper::activeYear();
+                                    $bulan = filled($get('template_bulan'))
+                                        ? (string) $get('template_bulan')
+                                        : PeriodeHelper::defaultPeriodForYear($tahun, excludeAnnual: true);
+
+                                    return route('download.template.nilai_pegawai', [
+                                        'tahun' => $tahun,
+                                        'bulan' => $bulan,
+                                    ]);
+                                }),
+                        ])
+                        ->schema([
+                            Grid::make(2)
+                                ->schema([
+                                    Select::make('template_tahun')
+                                        ->label('Tahun Template')
+                                        ->options(fn (): array => PeriodeHelper::availableYears())
+                                        ->default(fn (): int => PeriodeHelper::activeYear())
+                                        ->live()
+                                        ->dehydrated(false)
+                                        ->afterStateUpdated(function (Set $set, mixed $state): void {
+                                            if (is_numeric($state)) {
+                                                $set('template_bulan', PeriodeHelper::defaultPeriodForYear((int) $state, excludeAnnual: true));
+                                            }
+                                        }),
+
+                                    Select::make('template_bulan')
+                                        ->label('Periode Template')
+                                        ->options(function (Get $get): array {
+                                            $tahun = $get('template_tahun');
+                                            $resolvedYear = is_numeric($tahun) ? (int) $tahun : PeriodeHelper::activeYear();
+
+                                            return PeriodeHelper::periodOptionsForYear($resolvedYear, excludeAnnual: true);
+                                        })
+                                        ->default(fn (): string => PeriodeHelper::defaultPeriodForYear(PeriodeHelper::activeYear(), excludeAnnual: true))
+                                        ->live()
+                                        ->dehydrated(false),
+                                ]),
+                        ]),
+
                     FileUpload::make('file')
-                        ->label('File Excel / CSV')
+                        ->label('2. Unggah File Excel / CSV')
                         ->disk('local')
                         ->directory('imports')
                         ->acceptedFileTypes([
@@ -143,11 +151,6 @@ class ListNilaiPegawais extends ListRecords
                         'nilai-pegawai-' . now()->format('Y-m-d') . '.xlsx'
                     );
                 }),
-
-            CreateAction::make()
-                ->label('Input Manual')
-                ->color('gray')
-                ->visible(fn (): bool => $user?->can('Create:NilaiPegawai') ?? false),
         ]));
     }
 
