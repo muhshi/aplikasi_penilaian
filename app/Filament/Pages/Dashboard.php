@@ -2,7 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Pages\MonitoringCkpKipapp;
+use App\Filament\Resources\CkpKipapps\CkpKipappResource;
+use App\Filament\Resources\NilaiPegawais\NilaiPegawaiResource;
 use App\Support\PeriodeHelper;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -14,6 +18,36 @@ use Filament\Schemas\Schema;
 class Dashboard extends BaseDashboard
 {
     use HasFiltersForm;
+
+    protected function getHeaderActions(): array
+    {
+        $user = auth()->user();
+
+        return array_values(array_filter([
+            Action::make('upload_ckp')
+                ->label('Upload CKP')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('primary')
+                ->url(fn (): string => CkpKipappResource::getUrl('create'))
+                ->visible(fn (): bool => $user?->can('Create:CkpKipapp') ?? false),
+
+            Action::make('monitoring_ckp')
+                ->label('Monitoring CKP')
+                ->icon('heroicon-o-chart-bar-square')
+                ->color('gray')
+                ->url(fn (): string => MonitoringCkpKipapp::getUrl())
+                ->visible(fn (): bool => $user?->hasAnyRole(['super_admin', 'ketua_tim', 'viewer']) ?? false),
+
+            Action::make('input_cepat_nilai')
+                ->label('Input Cepat Nilai')
+                ->icon('heroicon-o-table-cells')
+                ->color('info')
+                ->url(fn (): ?string => NilaiPegawaiResource::hasPage('input-cepat')
+                    ? NilaiPegawaiResource::getUrl('input-cepat')
+                    : null)
+                ->visible(fn (): bool => $user?->hasAnyRole(['super_admin', 'ketua_tim']) ?? false),
+        ]));
+    }
 
     public function filtersForm(Schema $schema): Schema
     {

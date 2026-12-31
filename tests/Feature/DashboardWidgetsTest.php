@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\CkpProgressChart;
 use App\Filament\Widgets\MonitoringPending;
 use App\Filament\Widgets\NilaiDistributionChart;
+use App\Filament\Widgets\RecentCkpUploads;
 use App\Filament\Widgets\StatsOverview;
 use App\Filament\Widgets\TopPegawai;
 use App\Models\CkpKipapp;
@@ -326,5 +328,56 @@ class DashboardWidgetsTest extends TestCase
             ->assertSet('filters.tahun', 2026)
             ->set('filters.tahun', 2025)
             ->assertSet('filters.bulan', 'Januari');
+    }
+
+    public function test_ckp_progress_chart_and_recent_uploads_reflect_active_employees_and_master_token_widget_removed(): void
+    {
+        $this->assertFalse(class_exists(\App\Filament\Widgets\MasterTokenWidget::class));
+
+        PeriodeTahun::create([
+            'tahun' => 2026,
+            'is_active' => true,
+            'periode_aktif' => ['Triwulan I', 'Triwulan II', 'Tahunan Penetapan'],
+        ]);
+        PeriodeHelper::clearCache();
+
+        $empA = User::factory()->create(['name' => 'Pegawai Aktif A', 'is_active' => true]);
+        Pegawai::create(['user_id' => $empA->id, 'nip' => '111111111', 'nip_lama' => '111111111', 'jabatan' => 'Statistisi']);
+
+        $empB = User::factory()->create(['name' => 'Pegawai Aktif B', 'is_active' => true]);
+        Pegawai::create(['user_id' => $empB->id, 'nip' => '222222222', 'nip_lama' => '222222222', 'jabatan' => 'Statistisi']);
+
+        $retired = User::factory()->create(['name' => 'Pegawai Pensiun', 'is_active' => false]);
+        Pegawai::create(['user_id' => $retired->id, 'nip' => '333333333', 'nip_lama' => '333333333', 'jabatan' => 'Pensiun']);
+
+        CkpKipapp::create([
+            'user_id' => $empA->id,
+            'nama_file' => 'ckp-documents/emp-a-tw1.pdf',
+            'bulan' => 'Triwulan I',
+            'tahun' => 2026,
+        ]);
+
+        CkpKipapp::create([
+            'user_id' => $retired->id,
+            'nama_file' => 'ckp-documents/retired-tw1.pdf',
+            'bulan' => 'Triwulan I',
+            'tahun' => 2026,
+        ]);
+
+        $chart = new CkpProgressChart;
+        $chart->pageFilters = ['tahun' => 2026];
+        $method = new \ReflectionMethod($chart, 'getData');
+        $data = $method->invoke($chart);
+
+        $this->assertSame(['Triwulan I', 'Triwulan II', 'Thn. Penetapan'], $data['labels']);
+        // 2 active employees: 1 uploaded TW I, 0 uploaded TW II & Tahunan
+        $this->assertSame([1, 0, 0], $data['datasets'][0]['data']);
+        $this->assertSame([1, 2, 2], $data['datasets'][1]['data']);
+
+        Livewire::test(RecentCkpUploads::class, [
+            'pageFilters' => ['tahun' => 2026],
+        ])
+            ->assertSee('Pegawai Aktif A')
+            ->assertDontSee('Pegawai Pensiun');
     }
 }

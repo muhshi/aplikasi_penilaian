@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\MonitoringCkpKipapp;
-use App\Filament\Widgets\MasterTokenWidget;
 use App\Models\NilaiPegawai;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -49,6 +48,5 @@ class ViewerAndSuperAdminRolesTest extends TestCase
         $this->assertFalse(Gate::allows('create', NilaiPegawai::class));
         $this->assertFalse(Gate::allows('deleteAny', NilaiPegawai::class));
         $this->assertTrue(MonitoringCkpKipapp::canAccess());
-        $this->assertFalse(MasterTokenWidget::canView());
     }
 }

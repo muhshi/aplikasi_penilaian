@@ -15,7 +15,7 @@ class TopPegawai extends BaseWidget
     use HasWidgetShield;
     use InteractsWithPageFilters;
 
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 5;
 
     public function table(Table $table): Table
     {

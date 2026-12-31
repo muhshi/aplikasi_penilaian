@@ -17,7 +17,7 @@ class NilaiDistributionChart extends ChartWidget
     use HasWidgetShield;
     use InteractsWithPageFilters;
 
-    protected static ?int $sort = 3;
+    protected static ?int $sort = 6;
 
     protected ?string $maxHeight = '280px';
 
