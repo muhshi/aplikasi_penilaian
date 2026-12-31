@@ -228,9 +228,16 @@ class SipetraSyncService
         }
 
         $sipetraId = (string) $attributes['sipetra_id'];
+        $nipBaru = $attributes['nip_baru'] ?? null;
+
         $pegawai = Pegawai::where('sipetra_id', $sipetraId)->first()
             ?? Pegawai::where('user_id', $user->id)->first()
-            ?? Pegawai::where('nip', $attributes['nip'])->first();
+            ?? Pegawai::where('nip', $attributes['nip'])->first()
+            ?? Pegawai::where('nip_lama', $attributes['nip'])->first()
+            ?? (! empty($nipBaru)
+                ? (Pegawai::where('nip', $nipBaru)->first()
+                    ?? Pegawai::where('nip_baru', $nipBaru)->first())
+                : null);
 
         $payload = [
             'sipetra_id' => $sipetraId,

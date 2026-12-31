@@ -170,4 +170,39 @@ class SipetraSyncServiceTest extends TestCase
             ->expectsOutputToContain('HTTP 401')
             ->assertExitCode(1);
     }
+
+    public function test_sync_matches_existing_pegawai_by_nip_lama_without_duplicate_error(): void
+    {
+        $existingUser = User::factory()->create([
+            'name' => 'Pegawai Lama',
+            'email' => 'pegawai.lama@bps.go.id',
+        ]);
+
+        $existingPegawai = Pegawai::create([
+            'user_id' => $existingUser->id,
+            'nip' => '198910102025211087',
+            'nip_lama' => '340065595',
+            'jabatan' => 'Staf Lama',
+        ]);
+
+        $result = app(SipetraSyncService::class)->syncFromMasterApiRow([
+            'sipetra_id' => '42',
+            'name' => 'Pegawai Lama Updated',
+            'email' => 'pegawai.baru@bps.go.id',
+            'identity_type' => 'pegawai',
+            'is_active' => true,
+            'nip' => '340065595',
+            'nip_baru' => '198910102025211087',
+            'jabatan' => 'Staf BPS Kabupaten/Kota',
+            'unit_kerja' => 'BPS Kabupaten/Kota',
+            'kd_satker' => '3321',
+            'gender' => 'L',
+            'golongan' => 'IX',
+        ]);
+
+        $this->assertNotNull($result['pegawai']);
+        $this->assertSame($existingPegawai->id, $result['pegawai']->id);
+        $this->assertSame('42', $result['pegawai']->sipetra_id);
+        $this->assertSame(1, Pegawai::where('nip_lama', '340065595')->count());
+    }
 }

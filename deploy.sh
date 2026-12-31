@@ -65,7 +65,7 @@ echo ""
 echo "🔗 [7/10] Verifikasi storage link dan permissions..."
 docker exec "$CONTAINER_NAME" php artisan storage:link || true
 docker exec "$CONTAINER_NAME" chown -R www-data:www-data storage bootstrap/cache
-chmod -R 775 storage bootstrap/cache
+docker exec "$CONTAINER_NAME" chmod -R 775 storage bootstrap/cache
 echo "   ✅ Permissions terverifikasi."
 
 # 9. Optimasi Laravel (cache config, route, view, event)
