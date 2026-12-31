@@ -210,9 +210,11 @@ fi
 # 5. Migrasi Database & Permissions
 # ----------------------------------------------------------
 echo ""
-echo "[5/7] Migrasi database & verifikasi permissions..."
+echo "[5/7] Migrasi database, publish assets & verifikasi permissions..."
 docker exec "$CONTAINER_NAME" php artisan migrate --force
 docker exec "$CONTAINER_NAME" php artisan permission:cache-reset
+docker exec "$CONTAINER_NAME" php artisan vendor:publish --force --tag=livewire:assets
+docker exec "$CONTAINER_NAME" php artisan filament:assets || true
 docker exec "$CONTAINER_NAME" php artisan storage:link >/dev/null 2>&1 || true
 docker exec "$CONTAINER_NAME" chown -R www-data:www-data storage bootstrap/cache
 docker exec "$CONTAINER_NAME" chmod -R 775 storage bootstrap/cache
