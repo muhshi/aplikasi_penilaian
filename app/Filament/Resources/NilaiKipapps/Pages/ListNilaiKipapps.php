@@ -2,13 +2,14 @@
 
 namespace App\Filament\Resources\NilaiKipapps\Pages;
 
+use App\Exports\NilaiKipappExport;
 use App\Filament\Resources\NilaiKipapps\NilaiKipappResource;
 use App\Imports\NilaiKipappImport;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListNilaiKipapps extends ListRecords
@@ -18,47 +19,48 @@ class ListNilaiKipapps extends ListRecords
     protected function getHeaderActions(): array
     {
         $user = auth()->user();
+        $canImport = (bool) ($user?->hasRole('super_admin') || $user?->can('Create:NilaiKipapp'));
 
-        return array_filter([
-            $user?->hasRole('super_admin') ? Action::make('import')
-                ->label('Import Excel')
-                ->color('success')
+        return array_values(array_filter([
+            $canImport ? Action::make('import')
+                ->label('Import Excel KIPAPP')
+                ->color('primary')
                 ->icon('heroicon-o-arrow-up-tray')
-                ->form([
+                ->schema([
                     FileUpload::make('file')
-                        ->label('File Excel')
+                        ->label('File Excel KIPAPP')
                         ->disk('local')
                         ->directory('imports')
-                        // Hanya terima file Excel (.xlsx, .xls) dan CSV
-                        ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'text/csv'])
+                        ->acceptedFileTypes([
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                            'application/vnd.ms-excel',
+                            'text/csv',
+                        ])
+                        ->helperText('Mendukung format .xlsx, .xls, dan .csv (periode bulanan maupun triwulanan).')
                         ->required(),
                 ])
-                ->action(function (array $data) {
-                    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                ->action(function (array $data): void {
+                    $disk = Storage::disk('local');
                     $filePath = $disk->path($data['file']);
 
                     try {
-                        // Tambah batas waktu eksekusi untuk file Excel besar (5 menit)
                         set_time_limit(300);
 
-                        // Import file Excel menggunakan NilaiKipappImport
-                        // Tahun sekarang dibaca langsung dari kolom "Tahun" di Excel
-                        Excel::import(new NilaiKipappImport(), $filePath);
+                        $import = new NilaiKipappImport();
+                        Excel::import($import, $filePath);
 
-                        // Tampilkan notifikasi sukses
                         Notification::make()
-                            ->title('Import Berhasil')
+                            ->title('Import Nilai KIPAPP Berhasil')
+                            ->body($import->getSummaryMessage())
                             ->success()
                             ->send();
-                    } catch (\Exception $e) {
-                        // Tampilkan notifikasi error jika import gagal
+                    } catch (\Throwable $e) {
                         Notification::make()
                             ->title('Import Gagal')
                             ->body($e->getMessage())
                             ->danger()
                             ->send();
                     } finally {
-                        // Hapus file temporary setelah import
                         $disk->delete($data['file']);
                     }
                 }) : null,
@@ -66,14 +68,13 @@ class ListNilaiKipapps extends ListRecords
                 ->label('Export Excel')
                 ->color('success')
                 ->icon('heroicon-o-arrow-down-tray')
-                ->visible(fn() => $user?->hasAnyRole(['super_admin', 'ketua_tim']))
+                ->visible(fn (): bool => (bool) $user?->hasAnyRole(['super_admin', 'ketua_tim']))
                 ->action(function () {
-                    return \Maatwebsite\Excel\Facades\Excel::download(
-                        new \App\Exports\NilaiKipappExport,
+                    return Excel::download(
+                        new NilaiKipappExport(),
                         'nilai-kipapp-' . now()->format('Y-m-d') . '.xlsx'
                     );
                 }),
-            CreateAction::make(),
-        ]);
+        ]));
     }
 }

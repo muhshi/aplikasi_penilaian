@@ -3,118 +3,182 @@
 namespace App\Imports;
 
 use App\Models\NilaiKipapp;
-use Maatwebsite\Excel\Concerns\ToModel;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use App\Support\PeriodeHelper;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
+use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
 /**
  * Class NilaiKipappImport
- * 
- * Class untuk menghandle import data Nilai KIPAPP dari file Excel.
- * 
+ *
+ * Class untuk menghandle import data Nilai KIPAPP dari file Excel/CSV.
+ *
  * Format Excel yang diharapkan (header baris pertama):
  * | Nip lama | Nama | Bulan | Tahun | Jabatan | Rata-rata hasil kerja | Rata-rata perilaku | Nilai rata-rata | Predikat kinerja | Status | Nilai prestasi |
- * 
+ *
  * Catatan:
- * - Kolom "Bulan" berisi nama bulan (Januari, Februari, ..., Desember)
- *   akan otomatis dikonversi ke angka (1-12)
- * - Kolom "Tahun" berisi angka tahun (contoh: 2025)
+ * - Kolom "Bulan" (atau "Periode") mendukung nama bulan ('Januari'..'Desember'),
+ *   angka (1-12), maupun periode triwulanan 2026 ('Triwulan I'..'Triwulan IV').
+ * - Nilai desimal mendukung format koma ('98,5') maupun titik ('98.5').
  */
 class NilaiKipappImport implements ToModel, WithHeadingRow, SkipsEmptyRows, WithChunkReading
 {
-    /**
-     * Mapping nama bulan Indonesia ke angka
-     */
-    private array $bulanMapping = [
-        'januari' => 1,
-        'februari' => 2,
-        'maret' => 3,
-        'april' => 4,
-        'mei' => 5,
-        'juni' => 6,
-        'juli' => 7,
-        'agustus' => 8,
-        'september' => 9,
-        'oktober' => 10,
-        'november' => 11,
-        'desember' => 12,
-    ];
+    public int $created = 0;
+
+    public int $updated = 0;
+
+    public int $skipped = 0;
 
     /**
-     * Konversi nilai bulan dari Excel ke angka 1-12
-     * 
-     * Mendukung:
-     * - Nama bulan Indonesia: "Januari", "FEBRUARI", "maret", dll
-     * - Angka langsung: 1, 2, ..., 12
-     * 
-     * @param mixed $bulanValue Nilai bulan dari Excel
-     * @return int|null Angka bulan (1-12) atau null jika tidak valid
+     * Normalisasi angka desimal dari Excel/CSV (mendukung koma '98,5' dan titik '98.5').
      */
-    private function parseBulan($bulanValue)
+    private function parseDecimal(mixed $value): float
     {
-        if (empty($bulanValue)) {
-            return null;
+        if ($value === null || $value === '') {
+            return 0.0;
         }
 
-        // Jika sudah berupa angka 1-12, langsung return
-        if (is_numeric($bulanValue)) {
-            $num = (int) $bulanValue;
-            return ($num >= 1 && $num <= 12) ? $num : $bulanValue;
+        if (is_int($value) || is_float($value)) {
+            return (float) $value;
         }
 
-        // Konversi nama bulan ke lowercase lalu cari di mapping
-        $bulanLower = strtolower(trim($bulanValue));
-        return $this->bulanMapping[$bulanLower] ?? $bulanValue;
+        $normalized = str_replace(["\xc2\xa0", ' '], '', trim((string) $value));
+
+        if ($normalized === '') {
+            return 0.0;
+        }
+
+        $hasComma = str_contains($normalized, ',');
+        $hasDot = str_contains($normalized, '.');
+
+        if ($hasComma && $hasDot) {
+            if (strrpos($normalized, ',') > strrpos($normalized, '.')) {
+                $normalized = str_replace('.', '', $normalized);
+                $normalized = str_replace(',', '.', $normalized);
+            } else {
+                $normalized = str_replace(',', '', $normalized);
+            }
+        } elseif ($hasComma) {
+            $normalized = str_replace(',', '.', $normalized);
+        }
+
+        return is_numeric($normalized) ? (float) $normalized : 0.0;
     }
 
     /**
-     * Proses setiap baris data dari Excel
-     * 
-     * @param array $row Data dari satu baris Excel
-     * @return NilaiKipapp|null Return model jika berhasil, null jika skip
+     * Normalisasi nilai bulan/periode menjadi label standar via PeriodeHelper::formatPeriodLabel().
      */
-    public function model(array $row)
+    private function parseBulan(mixed $bulanValue): ?string
     {
-        // Ambil data wajib dari row
-        $nipLama = $row['nip_lama'] ?? null;
-        $bulan = $this->parseBulan($row['bulan'] ?? null);
-        $tahun = isset($row['tahun']) ? (int) $row['tahun'] : null;
-
-        // Skip baris jika data wajib tidak lengkap
-        if (!$nipLama || !$bulan || !$tahun) {
+        if ($bulanValue === null) {
             return null;
         }
 
-        // Cek apakah data sudah ada (berdasarkan nip_lama + bulan + tahun)
+        if (is_int($bulanValue) || is_float($bulanValue)) {
+            $num = (int) $bulanValue;
+
+            return ($num >= 1 && $num <= 12) ? PeriodeHelper::formatPeriodLabel($num) : null;
+        }
+
+        $raw = trim((string) $bulanValue);
+
+        if ($raw === '') {
+            return null;
+        }
+
+        if (is_numeric($raw)) {
+            $num = (int) $raw;
+
+            return ($num >= 1 && $num <= 12) ? PeriodeHelper::formatPeriodLabel($num) : null;
+        }
+
+        $lower = mb_strtolower($raw);
+
+        foreach (PeriodeHelper::BULAN_MAP as $monthName) {
+            if (mb_strtolower($monthName) === $lower) {
+                return PeriodeHelper::formatPeriodLabel($monthName);
+            }
+        }
+
+        $quarterMap = [
+            'triwulan i' => 'Triwulan I',
+            'triwulan 1' => 'Triwulan I',
+            'triwulan ii' => 'Triwulan II',
+            'triwulan 2' => 'Triwulan II',
+            'triwulan iii' => 'Triwulan III',
+            'triwulan 3' => 'Triwulan III',
+            'triwulan iv' => 'Triwulan IV',
+            'triwulan 4' => 'Triwulan IV',
+        ];
+
+        if (isset($quarterMap[$lower])) {
+            return PeriodeHelper::formatPeriodLabel($quarterMap[$lower]);
+        }
+
+        $formatted = PeriodeHelper::formatPeriodLabel($raw);
+
+        return $formatted === '-' ? null : $formatted;
+    }
+
+    /**
+     * Proses setiap baris data dari Excel/CSV.
+     */
+    public function model(array $row): ?NilaiKipapp
+    {
+        $nipLama = isset($row['nip_lama']) ? trim((string) $row['nip_lama']) : '';
+        $bulan = $this->parseBulan($row['bulan'] ?? $row['periode'] ?? null);
+        $tahunRaw = $row['tahun'] ?? null;
+        $tahun = is_numeric($tahunRaw) ? (int) $tahunRaw : null;
+
+        if ($nipLama === '' || $bulan === null || $tahun === null || $tahun <= 0) {
+            $this->skipped++;
+
+            return null;
+        }
+
         $nilai = NilaiKipapp::where('nip_lama', $nipLama)
-            ->where('bulan', $bulan)
+            ->whereIn('bulan', PeriodeHelper::monthAliases($bulan))
             ->where('tahun', $tahun)
+            ->orderByRaw('CASE WHEN bulan = ? THEN 0 ELSE 1 END', [$bulan])
             ->first();
 
-        // Siapkan data yang akan disimpan/diupdate
         $data = [
             'nip_lama' => $nipLama,
             'bulan' => $bulan,
             'tahun' => $tahun,
-            'rata_rata_hasil_kerja' => $row['rata_rata_hasil_kerja'] ?? $row['rata-rata_hasil_kerja'] ?? 0,
-            'rata_rata_perilaku' => $row['rata_rata_perilaku'] ?? $row['rata-rata_perilaku'] ?? 0,
-            'nilai_rata_rata' => $row['nilai_rata_rata'] ?? $row['nilai_rata-rata'] ?? 0,
-            'predikat_kinerja' => $row['predikat_kinerja'] ?? '',
-            'nilai_prestasi' => $row['nilai_prestasi'] ?? 0,
+            'rata_rata_hasil_kerja' => $this->parseDecimal($row['rata_rata_hasil_kerja'] ?? $row['rata-rata_hasil_kerja'] ?? null),
+            'rata_rata_perilaku' => $this->parseDecimal($row['rata_rata_perilaku'] ?? $row['rata-rata_perilaku'] ?? null),
+            'nilai_rata_rata' => $this->parseDecimal($row['nilai_rata_rata'] ?? $row['nilai_rata-rata'] ?? null),
+            'predikat_kinerja' => isset($row['predikat_kinerja']) ? trim((string) $row['predikat_kinerja']) : '',
+            'nilai_prestasi' => $this->parseDecimal($row['nilai_prestasi'] ?? $row['nilasi_prestasi'] ?? null),
         ];
 
-        // Update jika data sudah ada, insert jika belum
         if ($nilai) {
             $nilai->update($data);
+            $this->updated++;
+
             return $nilai;
         }
 
-        return new NilaiKipapp($data);
+        $created = NilaiKipapp::create($data);
+        $this->created++;
+
+        return $created;
+    }
+
+    public function getSummaryMessage(): string
+    {
+        return sprintf(
+            'Import selesai: %d data baru ditambahkan, %d diperbarui, %d dilewati.',
+            $this->created,
+            $this->updated,
+            $this->skipped
+        );
     }
 
     /**
-     * Jumlah baris per batch (chunk)
+     * Jumlah baris per batch (chunk).
      */
     public function chunkSize(): int
     {

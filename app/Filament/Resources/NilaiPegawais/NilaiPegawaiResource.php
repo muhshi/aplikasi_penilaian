@@ -4,6 +4,7 @@ namespace App\Filament\Resources\NilaiPegawais;
 
 use App\Filament\Resources\NilaiPegawais\Pages\CreateNilaiPegawai;
 use App\Filament\Resources\NilaiPegawais\Pages\EditNilaiPegawai;
+use App\Filament\Resources\NilaiPegawais\Pages\InputCepatNilaiPegawai;
 use App\Filament\Resources\NilaiPegawais\Pages\ListNilaiPegawais;
 use App\Filament\Resources\NilaiPegawais\Schemas\NilaiPegawaiForm;
 use App\Filament\Resources\NilaiPegawais\Tables\NilaiPegawaisTable;
@@ -107,6 +108,7 @@ class NilaiPegawaiResource extends Resource
     {
         return [
             'index' => ListNilaiPegawais::route('/'),
+            'input-cepat' => InputCepatNilaiPegawai::route('/input-cepat'),
             'create' => CreateNilaiPegawai::route('/create'),
             'edit' => EditNilaiPegawai::route('/{record}/edit'),
         ];

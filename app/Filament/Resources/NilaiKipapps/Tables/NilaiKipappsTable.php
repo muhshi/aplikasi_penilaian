@@ -30,6 +30,23 @@ class NilaiKipappsTable
         };
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function periodFilterOptions(): array
+    {
+        $periods = array_values(array_unique([
+            ...PeriodeHelper::periodsForYear(PeriodeHelper::activeYear()),
+            'Triwulan I',
+            'Triwulan II',
+            'Triwulan III',
+            'Triwulan IV',
+            ...array_values(PeriodeHelper::BULAN_MAP),
+        ]));
+
+        return array_combine($periods, $periods) ?: [];
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -102,20 +119,12 @@ class NilaiKipappsTable
                     ),
                 SelectFilter::make('bulan')
                     ->label('Periode')
-                    ->options([
-                        1 => 'Januari',
-                        2 => 'Februari',
-                        3 => 'Maret',
-                        4 => 'April',
-                        5 => 'Mei',
-                        6 => 'Juni',
-                        7 => 'Juli',
-                        8 => 'Agustus',
-                        9 => 'September',
-                        10 => 'Oktober',
-                        11 => 'November',
-                        12 => 'Desember',
-                    ]),
+                    ->options(fn (): array => self::periodFilterOptions())
+                    ->query(
+                        fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                            ? $query->whereIn('bulan', PeriodeHelper::monthAliases($data['value']))
+                            : $query
+                    ),
                 SelectFilter::make('tahun')
                     ->label('Tahun')
                     ->options(fn (): array => PeriodeHelper::availableYears()),

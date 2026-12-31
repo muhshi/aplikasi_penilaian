@@ -44,12 +44,23 @@ Route::get('/preview/{path}', function (string $path, \Illuminate\Http\Request $
     return response()->file($targetPath);
 })->where('path', '.*')->middleware('auth')->name('file.preview');
 
-Route::get('/download/template-nilai-pegawai', function () {
+Route::get('/download/template-nilai-pegawai', function (\Illuminate\Http\Request $request) {
+    $tahunParam = $request->query('tahun');
+    $tahun = is_numeric($tahunParam) ? (int) $tahunParam : \App\Support\PeriodeHelper::activeYear();
+
+    $bulanParam = $request->query('bulan');
+    $bulan = (is_string($bulanParam) && trim($bulanParam) !== '')
+        ? \App\Support\PeriodeHelper::formatPeriodLabel(trim($bulanParam))
+        : \App\Support\PeriodeHelper::defaultPeriodForYear($tahun, excludeAnnual: true);
+
+    $slugBulan = \Illuminate\Support\Str::slug($bulan);
+    $filename = "template-nilai-pegawai-{$tahun}-{$slugBulan}.xlsx";
+
     return \Maatwebsite\Excel\Facades\Excel::download(
-        new \App\Exports\NilaiPegawaiTemplateExport,
-        'template-nilai-pegawai.xlsx'
+        new \App\Exports\NilaiPegawaiTemplateExport($tahun, $bulan, auth()->id()),
+        $filename
     );
-})->name('download.template.nilai_pegawai');
+})->middleware('auth')->name('download.template.nilai_pegawai');
  
 use App\Http\Controllers\Auth\SsoController;
 Route::get('/auth/sipetra/redirect', [SsoController::class, 'redirect'])->name('sipetra.login');
