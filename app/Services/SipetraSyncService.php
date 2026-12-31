@@ -13,9 +13,9 @@ use Spatie\Permission\Models\Role;
 class SipetraSyncService
 {
     /**
-     * Sinkronkan seluruh data pegawai dari endpoint Master API SIPETRA.
+     * Sinkronkan seluruh data pegawai aktif dari endpoint Master API SIPETRA.
      *
-     * @return array{success: bool, created: int, updated: int, pegawai_synced: int, message: string, status: ?int}
+     * @return array{success: bool, created: int, updated: int, skipped: int, pegawai_synced: int, message: string, status: ?int}
      */
     public function syncAllFromApi(bool $full = false): array
     {
@@ -27,6 +27,7 @@ class SipetraSyncService
                 'success' => false,
                 'created' => 0,
                 'updated' => 0,
+                'skipped' => 0,
                 'pegawai_synced' => 0,
                 'message' => 'Konfigurasi SIPETRA_BASE_URL atau SIPETRA_API_TOKEN belum diatur.',
                 'status' => null,
@@ -37,6 +38,7 @@ class SipetraSyncService
         $page = 1;
         $created = 0;
         $updated = 0;
+        $skipped = 0;
         $pegawaiSynced = 0;
         $syncedAt = now()->toIso8601String();
 
@@ -64,6 +66,7 @@ class SipetraSyncService
                     'success' => false,
                     'created' => $created,
                     'updated' => $updated,
+                    'skipped' => $skipped,
                     'pegawai_synced' => $pegawaiSynced,
                     'message' => $reason,
                     'status' => $status,
@@ -77,6 +80,11 @@ class SipetraSyncService
 
             foreach ($rows as $row) {
                 $result = $this->syncFromMasterApiRow($row, $rolePegawai, $roleMitra);
+
+                if ($result['skipped']) {
+                    $skipped++;
+                    continue;
+                }
 
                 if ($result['created']) {
                     $created++;
@@ -98,21 +106,26 @@ class SipetraSyncService
             'success' => true,
             'created' => $created,
             'updated' => $updated,
+            'skipped' => $skipped,
             'pegawai_synced' => $pegawaiSynced,
-            'message' => "Sinkronisasi selesai. Dibuat: {$created}, Diperbarui: {$updated}, Pegawai tersinkron: {$pegawaiSynced}.",
+            'message' => "Sinkronisasi selesai. Dibuat: {$created}, Diperbarui: {$updated}, Dilewati (non-aktif/pensiun): {$skipped}, Pegawai aktif tersinkron: {$pegawaiSynced}.",
             'status' => 200,
         ];
     }
 
     /**
      * Upsert satu baris User + Pegawai dari payload `/api/master/users`.
+     * Pegawai non-aktif/pensiun yang belum ada di sistem dilewati; jika sudah ada,
+     * status `is_active` diperbarui menjadi false tanpa menghapus riwayat penilaian.
      *
      * @param  array<string, mixed>  $data
-     * @return array{user: User, pegawai: ?Pegawai, created: bool}
+     * @return array{user: ?User, pegawai: ?Pegawai, created: bool, skipped: bool}
      */
     public function syncFromMasterApiRow(array $data, ?Role $rolePegawai = null, ?Role $roleMitra = null): array
     {
         $sipetraId = (string) $data['sipetra_id'];
+        $isActive = (bool) ($data['is_active'] ?? true);
+
         $user = User::where('sipetra_id', $sipetraId)->first();
 
         if (! $user && ! empty($data['email'])) {
@@ -120,6 +133,20 @@ class SipetraSyncService
             if ($user) {
                 $user->update(['sipetra_id' => $sipetraId]);
             }
+        }
+
+        // Jangan masukkan pegawai pensiun / non-aktif baru dari SIPETRA
+        if (! $isActive) {
+            if ($user && $user->is_active) {
+                $user->update(['is_active' => false]);
+            }
+
+            return [
+                'user' => $user,
+                'pegawai' => null,
+                'created' => false,
+                'skipped' => true,
+            ];
         }
 
         $userData = [
@@ -171,6 +198,7 @@ class SipetraSyncService
             'user' => $user,
             'pegawai' => $pegawai,
             'created' => $created,
+            'skipped' => false,
         ];
     }
 

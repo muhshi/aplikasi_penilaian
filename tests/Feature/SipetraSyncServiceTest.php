@@ -205,4 +205,53 @@ class SipetraSyncServiceTest extends TestCase
         $this->assertSame('42', $result['pegawai']->sipetra_id);
         $this->assertSame(1, Pegawai::where('nip_lama', '340065595')->count());
     }
+
+    public function test_sync_skips_new_inactive_or_retired_employees(): void
+    {
+        config()->set('services.sipetra.base_url', 'https://sipetra.test');
+        config()->set('services.sipetra.api_token', 'valid-token');
+
+        $existingRetiringUser = User::factory()->create([
+            'sipetra_id' => '22',
+            'name' => 'Pegawai Pensiun Lama',
+            'email' => 'pensiun.lama@bps.go.id',
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'https://sipetra.test/api/master/users*' => Http::response([
+                'data' => [
+                    [
+                        'sipetra_id' => '2',
+                        'name' => 'Moeljono Mardjan',
+                        'email' => '340000388@bps.go.id',
+                        'identity_type' => 'pegawai',
+                        'is_active' => false,
+                        'nip' => '340000388',
+                    ],
+                    [
+                        'sipetra_id' => '22',
+                        'name' => 'Pegawai Pensiun Lama',
+                        'email' => 'pensiun.lama@bps.go.id',
+                        'identity_type' => 'pegawai',
+                        'is_active' => false,
+                        'nip' => '340012345',
+                    ],
+                ],
+                'meta' => ['last_page' => 1],
+            ], 200),
+        ]);
+
+        $result = app(SipetraSyncService::class)->syncAllFromApi(full: true);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(0, $result['created']);
+        $this->assertSame(0, $result['updated']);
+        $this->assertSame(2, $result['skipped']);
+        $this->assertNull(User::where('sipetra_id', '2')->first());
+        $this->assertNull(Pegawai::where('nip', '340000388')->first());
+
+        $existingRetiringUser->refresh();
+        $this->assertFalse($existingRetiringUser->is_active);
+    }
 }
