@@ -23,6 +23,8 @@ class User extends Authenticatable implements FilamentUser
         'identity_type',
         'password',
         'sipetra_id',
+        'sipetra_token',
+        'sipetra_refresh_token',
         'nip',
         'jabatan',
         'must_change_password',
@@ -31,6 +33,8 @@ class User extends Authenticatable implements FilamentUser
     protected $hidden = [
         'password',
         'remember_token',
+        'sipetra_token',
+        'sipetra_refresh_token',
     ];
 
     protected function casts(): array

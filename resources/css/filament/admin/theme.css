@@ -1,6 +1,9 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 @import './custom.css';
 
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
 @theme {
     --color-primary-50: #f0f7ff;
     --color-primary-100: #e0effe;

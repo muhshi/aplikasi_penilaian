@@ -3,7 +3,10 @@
 namespace App\Filament\Resources\Pegawais\Pages;
 
 use App\Filament\Resources\Pegawais\PegawaiResource;
+use App\Services\SipetraSyncService;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 
 class ListPegawais extends ListRecords
@@ -13,18 +16,30 @@ class ListPegawais extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            \Filament\Actions\Action::make('sync_sipetra')
+            Action::make('sync_sipetra')
                 ->label('Sync dari Sipetra')
                 ->icon('heroicon-o-arrow-path')
                 ->color('info')
                 ->requiresConfirmation()
-                ->action(function () {
-                    \App\Jobs\SyncUsersJob::dispatch();
-                    
-                    \Filament\Notifications\Notification::make()
-                        ->title('Sinkronisasi Dimulai')
-                        ->body('Proses berjalan di latar belakang. Data pegawai & mitra akan terupdate otomatis.')
-                        ->info()
+                ->modalHeading('Sinkronisasi Pegawai dari SIPETRA')
+                ->modalDescription('Mengambil data terbaru seluruh pegawai dari server SIPETRA dan memperbarui daftar pegawai.')
+                ->action(function (SipetraSyncService $syncService) {
+                    $result = $syncService->syncAllFromApi(full: true);
+
+                    if ($result['success']) {
+                        Notification::make()
+                            ->title('Sinkronisasi Berhasil')
+                            ->body($result['message'])
+                            ->success()
+                            ->send();
+
+                        return;
+                    }
+
+                    Notification::make()
+                        ->title('Sinkronisasi Gagal')
+                        ->body($result['message'])
+                        ->danger()
                         ->send();
                 }),
             CreateAction::make(),
