@@ -2,10 +2,11 @@
 
 namespace App\Filament\Resources\Pegawais\Schemas;
 
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Section;
+use App\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
 class PegawaiForm
@@ -25,10 +26,13 @@ class PegawaiForm
                             ->email()
                             ->required()
                             ->maxLength(255)
-                            ->unique(table: \App\Models\User::class, column: 'email', ignorable: fn ($record) => $record?->user, ignoreRecord: true),
+                            ->unique(table: User::class, column: 'email', ignorable: fn ($record) => $record?->user, ignoreRecord: true),
                         Select::make('penilai_id')
                             ->label('Penilai / Ketua Tim')
-                            ->options(\App\Models\User::role('ketua_tim')->pluck('name', 'id'))
+                            ->options(fn () => User::role('ketua_tim')
+                                ->where('is_active', true)
+                                ->orderBy('name')
+                                ->pluck('name', 'id'))
                             ->searchable()
                             ->preload()
                             ->required(),

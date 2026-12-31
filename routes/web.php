@@ -8,19 +8,36 @@ Route::get('/', function () {
 
 // Route khusus untuk preview PDF agar aman dan tidak terblokir 403 Forbidden oleh server config
 Route::get('/preview/{path}', function (string $path, \Illuminate\Http\Request $request) {
-    // Cegah path traversal: pastikan file valid dan berada di dalam storage/app/public
-    $basePath = realpath(storage_path('app/public'));
-    $targetPath = realpath(storage_path('app/public/' . ltrim($path, '/\\')));
+    // Cegah path traversal: pastikan file valid dan berada di dalam disk public
+    $cleanPath = ltrim($path, '/\\');
+    $basePath = realpath(\Illuminate\Support\Facades\Storage::disk('public')->path(''));
+    $targetPath = realpath(\Illuminate\Support\Facades\Storage::disk('public')->path($cleanPath));
 
-    if (! $basePath || ! $targetPath || ! str_starts_with($targetPath, $basePath) || ! file_exists($targetPath)) {
+    if (! $basePath || ! $targetPath || ! str_starts_with($targetPath, $basePath . DIRECTORY_SEPARATOR) || ! is_file($targetPath)) {
         abort(404, 'File tidak ditemukan.');
     }
 
-    // Jika ada query ?name=..., gunakan sebagai nama tampilan file di browser
+    $relativePath = str_replace('\\', '/', substr($targetPath, strlen($basePath) + 1));
+
+    // Otorisasi kepemilikan untuk dokumen CKP KIPAPP
+    $ckp = \App\Models\CkpKipapp::where('nama_file', $relativePath)->first();
+    if ($ckp || str_starts_with($relativePath, 'ckp-documents/')) {
+        $user = $request->user();
+        $isGlobalViewer = $user && $user->hasAnyRole(['super_admin', 'ketua_tim', 'viewer']);
+        $isOwner = $ckp && $user && (int) $ckp->user_id === (int) $user->id;
+
+        if (! $isGlobalViewer && ! $isOwner) {
+            abort(403, 'Anda tidak memiliki izin untuk mengakses dokumen ini.');
+        }
+    }
+
+    // Jika ada query ?name=..., sanitasi dan gunakan sebagai nama tampilan file di browser
     $displayName = $request->query('name');
-    if ($displayName) {
+    if (is_string($displayName) && $displayName !== '') {
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename($displayName)) ?: 'document.pdf';
+
         return response()->file($targetPath, [
-            'Content-Disposition' => 'inline; filename="' . basename($displayName) . '"',
+            'Content-Disposition' => 'inline; filename="' . $safeName . '"',
         ]);
     }
 

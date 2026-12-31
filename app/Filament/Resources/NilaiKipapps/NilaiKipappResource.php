@@ -10,6 +10,7 @@ use App\Filament\Resources\NilaiKipapps\Tables\NilaiKipappsTable;
 use App\Models\NilaiKipapp;
 use App\Models\Pegawai;
 use BackedEnum;
+use UnitEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -20,9 +21,17 @@ class NilaiKipappResource extends Resource
 {
     protected static ?string $model = NilaiKipapp::class;
 
+    protected static ?string $modelLabel = 'Nilai KIPAPP';
+
+    protected static ?string $pluralModelLabel = 'Nilai KIPAPP';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penilaian Kinerja';
+
+    protected static ?string $navigationLabel = 'Nilai KIPAPP';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
     {

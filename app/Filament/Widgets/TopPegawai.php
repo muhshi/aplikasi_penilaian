@@ -3,77 +3,82 @@
 namespace App\Filament\Widgets;
 
 use App\Models\NilaiPegawai;
+use App\Support\PeriodeHelper;
 use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Filament\Widgets\TableWidget as BaseWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
-use Illuminate\Support\Carbon;
+use Filament\Widgets\TableWidget as BaseWidget;
 
 class TopPegawai extends BaseWidget
 {
-    use InteractsWithPageFilters;
     use HasWidgetShield;
+    use InteractsWithPageFilters;
 
     protected static ?int $sort = 2;
 
-    public function getExtraAttributes(): array
-    {
-        return [
-            'style' => 'height: 400px !important; min-height: 400px !important; overflow: hidden;',
-        ];
-    }
-
-
     public function table(Table $table): Table
     {
-        $bulan = $this->filters['bulan'] ?? null;
-        $tahun = $this->filters['tahun'] ?? null;
+        $tahun = (int) ($this->pageFilters['tahun'] ?? PeriodeHelper::activeYear());
+        $bulan = $this->pageFilters['bulan'] ?? null;
 
-        // Fallback jika filter kosong
-        if (!$bulan || !$tahun) {
-            $latestData = NilaiPegawai::orderByDesc('tahun')->orderByDesc('bulan')->first();
-            $bulan = $bulan ?? $latestData?->bulan ?? Carbon::now()->month;
-            $tahun = $tahun ?? $latestData?->tahun ?? Carbon::now()->year;
+        if ($bulan === null || $bulan === '') {
+            $bulan = PeriodeHelper::defaultPeriodForYear($tahun, excludeAnnual: true);
         }
 
-        $tahun = (int) $tahun;
-
-        $namaBulan = is_numeric($bulan) ? Carbon::create()->month((int)$bulan)->translatedFormat('F') : $bulan;
+        $namaBulan = PeriodeHelper::formatPeriodLabel($bulan);
+        $aliases = PeriodeHelper::monthAliases($bulan);
 
         return $table
             ->query(
                 NilaiPegawai::query()
-                    ->where('bulan', $bulan)
+                    ->selectRaw('MIN(id) as id, user_id, ROUND(AVG(nilai_akhir), 2) as nilai_akhir')
+                    ->whereIn('bulan', $aliases)
                     ->where('tahun', $tahun)
+                    ->whereHas('user', fn ($q) => $q->where('is_active', true))
+                    ->with('user:id,name')
+                    ->groupBy('user_id')
                     ->orderByDesc('nilai_akhir')
                     ->limit(5)
             )
-            ->heading("🏆 Pegawai Terbaik ($namaBulan)")
+            ->defaultKeySort(false)
+            ->heading("Pegawai Terbaik ({$namaBulan})")
             ->columns([
                 TextColumn::make('user.name')
                     ->label('Nama Pegawai')
-                    ->weight('bold'),
+                    ->weight('semibold'),
+
                 TextColumn::make('nilai_akhir')
                     ->label('Skor')
+                    ->numeric(decimalPlaces: 2)
                     ->badge()
-                    ->color(fn($state) => match (true) {
-                        $state >= 90 => 'success',
-                        $state >= 75 => 'info',
-                        $state >= 60 => 'warning',
+                    ->color(fn ($state): string => match (true) {
+                        (float) $state >= 90 => 'success',
+                        (float) $state >= 75 => 'info',
+                        (float) $state >= 60 => 'warning',
                         default => 'danger',
                     })
                     ->alignCenter(),
+
                 TextColumn::make('predikat')
                     ->label('Predikat')
-                    ->state(fn($record) => match (true) {
-                        $record->nilai_akhir >= 90 => 'Sangat Baik',
-                        $record->nilai_akhir >= 75 => 'Baik',
-                        $record->nilai_akhir >= 60 => 'Cukup',
+                    ->state(fn (NilaiPegawai $record): string => match (true) {
+                        (float) $record->nilai_akhir >= 90 => 'Sangat Baik',
+                        (float) $record->nilai_akhir >= 75 => 'Baik',
+                        (float) $record->nilai_akhir >= 60 => 'Cukup',
                         default => 'Kurang',
                     })
-                    ->badge(),
+                    ->badge()
+                    ->color(fn (NilaiPegawai $record): string => match (true) {
+                        (float) $record->nilai_akhir >= 90 => 'success',
+                        (float) $record->nilai_akhir >= 75 => 'info',
+                        (float) $record->nilai_akhir >= 60 => 'warning',
+                        default => 'danger',
+                    }),
             ])
-            ->paginated(false);
+            ->paginated(false)
+            ->emptyStateHeading('Belum ada data penilaian pada periode ini')
+            ->emptyStateDescription("Data pegawai terbaik akan tampil setelah penilaian periode {$namaBulan} {$tahun} tersedia.")
+            ->emptyStateIcon('heroicon-o-chart-bar');
     }
 }

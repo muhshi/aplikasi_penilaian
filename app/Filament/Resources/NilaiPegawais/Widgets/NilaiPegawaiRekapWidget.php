@@ -30,7 +30,9 @@ class NilaiPegawaiRekapWidget extends TableWidget
      */
     private static function getTotalPenilai(): int
     {
-        return User::role('ketua_tim')->count();
+        return User::role('ketua_tim')
+            ->where('is_active', true)
+            ->count();
     }
 
     public function table(Table $table): Table
@@ -52,7 +54,8 @@ class NilaiPegawaiRekapWidget extends TableWidget
                         DB::raw('COUNT(DISTINCT penilai_id) as jumlah_penilai')
                     )
                     ->groupBy('user_id', 'bulan', 'tahun');
-            }, 'nilai_pegawai');
+            }, 'nilai_pegawai')
+            ->whereHas('user', fn ($q) => $q->where('is_active', true));
 
         // Pegawai hanya bisa melihat rekap nilai milik mereka sendiri
         if (auth()->user()?->hasRole('pegawai')) {
@@ -116,10 +119,10 @@ class NilaiPegawaiRekapWidget extends TableWidget
                     }),
                 TextColumn::make('jumlah_penilai')
                     ->label('Progres')
-                    ->formatStateUsing(fn($state) => $state . '/' . $totalPenilai)
+                    ->formatStateUsing(fn ($state) => $state . '/' . $totalPenilai)
                     ->badge()
-                    ->color(fn($state) => match (true) {
-                        $state >= $totalPenilai => 'success',
+                    ->color(fn ($state) => match (true) {
+                        $totalPenilai > 0 && $state >= $totalPenilai => 'success',
                         $state > 0 => 'warning',
                         default => 'danger',
                     })
@@ -127,7 +130,7 @@ class NilaiPegawaiRekapWidget extends TableWidget
                 TextColumn::make('status_finalisasi')
                     ->label('Status')
                     ->getStateUsing(function (Model $record) use ($totalPenilai) {
-                        return $record->jumlah_penilai >= $totalPenilai ? 'Lengkap' : 'Belum Lengkap';
+                        return ($totalPenilai > 0 && $record->jumlah_penilai >= $totalPenilai) ? 'Lengkap' : 'Belum Lengkap';
                     })
                     ->badge()
                     ->color(fn(string $state): string => match ($state) {

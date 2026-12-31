@@ -98,6 +98,10 @@ class ListNilaiPegawais extends ListRecords
 
     protected function getHeaderWidgets(): array
     {
+        if (! auth()->user()?->hasAnyRole(['super_admin', 'ketua_tim', 'viewer'])) {
+            return [];
+        }
+
         return [
             NilaiPegawaiRekapWidget::class,
         ];

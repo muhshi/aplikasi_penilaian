@@ -18,6 +18,16 @@ class EditPegawai extends EditRecord
         ];
     }
 
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        $data['user'] = [
+            'name' => $this->record->user?->name,
+            'email' => $this->record->user?->email,
+        ];
+
+        return $data;
+    }
+
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         // 1. Ambil data nama dan email dari array 'user' yang dikirim oleh form

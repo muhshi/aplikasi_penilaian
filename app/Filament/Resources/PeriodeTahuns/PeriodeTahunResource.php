@@ -5,33 +5,37 @@ namespace App\Filament\Resources\PeriodeTahuns;
 use App\Filament\Resources\PeriodeTahuns\Pages\ManagePeriodeTahuns;
 use App\Models\PeriodeTahun;
 use BackedEnum;
+use UnitEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-
-use Filament\Forms\Components\Toggle;
-use Filament\Tables\Columns\IconColumn;
 
 class PeriodeTahunResource extends Resource
 {
     protected static ?string $model = PeriodeTahun::class;
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
-    protected static ?string $navigationLabel = 'Pengaturan Sistem';
-    protected static ?string $pluralModelLabel = 'Pengaturan Sistem';
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Pengaturan & Akses';
+
+    protected static ?string $navigationLabel = 'Periode & Tahun';
+
     protected static ?string $modelLabel = 'Periode Tahun';
-    protected static \UnitEnum|string|null $navigationGroup = 'Pengaturan';
-    protected static ?int $navigationSort = 4;
+
+    protected static ?string $pluralModelLabel = 'Periode & Tahun';
+
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $recordTitleAttribute = 'tahun';
 
@@ -90,6 +94,9 @@ class PeriodeTahunResource extends Resource
                     ->action(
                         Action::make('editPeriode')
                             ->modalHeading('Edit Periode Aktif')
+                            ->fillForm(fn (PeriodeTahun $record): array => [
+                                'periode_aktif' => $record->periode_aktif ?? [],
+                            ])
                             ->form([
                                 Select::make('periode_aktif')
                                     ->label('Periode Aktif')

@@ -2,12 +2,21 @@
 
 namespace App\Filament\Resources\Pegawais\Tables;
 
+use App\Exports\PegawaiTemplateExport;
+use App\Imports\PegawaiImport;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Facades\Excel;
 
 class PegawaisTable
 {
@@ -30,29 +39,34 @@ class PegawaisTable
                     ->label('Import Pegawai')
                     ->color('success')
                     ->icon('heroicon-o-arrow-up-tray')
+                    ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') ?? false)
                     ->form([
-                        \Filament\Forms\Components\FileUpload::make('file')
+                        FileUpload::make('file')
                             ->label('File Excel')
                             ->disk('local')
                             // Hanya terima file Excel (.xlsx, .xls)
                             ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'])
                             ->required(),
                     ])
-                    ->action(function (array $data) {
+                    ->action(function (array $data): void {
                         try {
-                            $path = \Illuminate\Support\Facades\Storage::disk('local')->path($data['file']);
-                            \Maatwebsite\Excel\Facades\Excel::import(new \App\Imports\PegawaiImport, $path);
+                            $path = Storage::disk('local')->path($data['file']);
+                            Excel::import(new PegawaiImport, $path);
 
-                            \Filament\Notifications\Notification::make()
+                            Notification::make()
                                 ->title('Import Berhasil')
                                 ->success()
                                 ->send();
-                        } catch (\Exception $e) {
-                            \Filament\Notifications\Notification::make()
+                        } catch (\Throwable $e) {
+                            Notification::make()
                                 ->title('Gagal Import')
                                 ->body($e->getMessage())
                                 ->danger()
                                 ->send();
+                        } finally {
+                            if (! empty($data['file'])) {
+                                Storage::disk('local')->delete($data['file']);
+                            }
                         }
                     }),
                 /**
@@ -67,7 +81,7 @@ class PegawaisTable
                     ->icon('heroicon-o-arrow-down-tray')
                     ->action(function () {
                         // Generate dan download file Excel template
-                        return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\PegawaiTemplateExport, 'template_pegawai.xlsx');
+                        return Excel::download(new PegawaiTemplateExport, 'template_pegawai.xlsx');
                     }),
             ])
             ->columns([
@@ -78,6 +92,10 @@ class PegawaisTable
                 TextColumn::make('user.email')
                     ->label('Email')
                     ->searchable(),
+                IconColumn::make('user.is_active')
+                    ->label('Aktif')
+                    ->boolean()
+                    ->sortable(),
                 TextColumn::make('nip')
                     ->searchable(),
                 TextColumn::make('nip_lama')
@@ -100,12 +118,22 @@ class PegawaisTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                TernaryFilter::make('is_active')
+                    ->label('Status Pegawai')
+                    ->placeholder('Semua')
+                    ->trueLabel('Pegawai Aktif')
+                    ->falseLabel('Pensiun / Nonaktif')
+                    ->default(true)
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereHas('user', fn (Builder $q): Builder => $q->where('is_active', true)),
+                        false: fn (Builder $query): Builder => $query->whereHas('user', fn (Builder $q): Builder => $q->where('is_active', false)),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
             ])
-            ->actions([
+            ->recordActions([
                 EditAction::make(),
             ])
-            ->bulkActions([
+            ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),

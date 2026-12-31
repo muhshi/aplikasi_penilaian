@@ -9,6 +9,7 @@ use App\Filament\Resources\Pegawais\Schemas\PegawaiForm;
 use App\Filament\Resources\Pegawais\Tables\PegawaisTable;
 use App\Models\Pegawai;
 use BackedEnum;
+use UnitEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -18,9 +19,17 @@ class PegawaiResource extends Resource
 {
     protected static ?string $model = Pegawai::class;
 
+    protected static ?string $modelLabel = 'Pegawai';
+
+    protected static ?string $pluralModelLabel = 'Data Pegawai';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Master Data';
+
+    protected static ?string $navigationLabel = 'Data Pegawai';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
     {

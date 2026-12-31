@@ -3,19 +3,16 @@
 namespace App\Filament\Resources\NilaiPegawais\Schemas;
 
 use App\Models\NilaiPegawai;
-use Filament\Forms\Components\Hidden;
+use App\Models\User;
+use App\Support\PeriodeHelper;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
-use Filament\Forms\Components\Placeholder;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use App\Models\User;
-use Spatie\Permission\Models\Role;
 use Filament\Schemas\Schema;
-use Illuminate\Database\Eloquent\Builder;
 
 class NilaiPegawaiForm
 {
@@ -31,39 +28,28 @@ class NilaiPegawaiForm
                             ->schema([
                                 Select::make('tahun')
                                     ->label('Tahun')
-                                    ->options(\App\Models\PeriodeTahun::pluck('tahun', 'tahun')->toArray())
+                                    ->options(fn (): array => PeriodeHelper::availableYears())
                                     ->default(function () {
                                         $session = session('last_nilai_pegawai_tahun');
-                                        if ($session)
+                                        if ($session) {
                                             return $session;
+                                        }
 
-                                        $active = \App\Models\PeriodeTahun::where('is_active', true)->first();
-                                        return $active ? $active->tahun : date('Y');
+                                        return PeriodeHelper::activeYear();
                                     })
                                     ->required()
                                     ->live()
-                                    ->searchable()
-                                    ->extraInputAttributes(['class' => '!rounded-lg !bg-gray-50 !border-gray-200 !shadow-sm !text-center !p-2.5 focus:!ring-1 focus:!ring-primary-500']),
+                                    ->searchable(),
 
                                 Select::make('bulan')
                                     ->label('Periode / Bulan')
-                                    ->options(function (Get $get) {
+                                    ->options(function (Get $get): array {
                                         $tahun = $get('tahun');
-                                        if (!$tahun)
+                                        if (! $tahun) {
                                             return [];
-
-                                        $pengaturan = \App\Models\PeriodeTahun::where('tahun', $tahun)->first();
-                                        $periodeAktif = $pengaturan ? $pengaturan->periode_aktif : [];
-
-                                        if (!is_array($periodeAktif))
-                                            $periodeAktif = [];
-
-                                        $options = [];
-                                        foreach ($periodeAktif as $periode) {
-                                            $options[$periode] = $periode;
                                         }
 
-                                        return $options;
+                                        return PeriodeHelper::periodOptionsForYear((int) $tahun);
                                     })
                                     ->required()
                                     ->live()
@@ -74,12 +60,24 @@ class NilaiPegawaiForm
 
                                 Select::make('penilai_id')
                                     ->label('Nama Penilai')
-                                    ->options(
-                                        User::role(['super_admin', 'ketua_tim'])
+                                    ->options(function (?NilaiPegawai $record): array {
+                                        $options = User::role('ketua_tim')
+                                            ->where('is_active', true)
+                                            ->orderBy('name')
                                             ->pluck('name', 'id')
-                                            ->toArray()
-                                    )
-                                    ->default(fn() => auth()->id())
+                                            ->toArray();
+
+                                        $fallbackId = $record?->penilai_id ?? auth()->id();
+                                        if ($fallbackId && ! array_key_exists($fallbackId, $options)) {
+                                            $fallbackUser = User::find($fallbackId);
+                                            if ($fallbackUser) {
+                                                $options[$fallbackUser->id] = $fallbackUser->name;
+                                            }
+                                        }
+
+                                        return $options;
+                                    })
+                                    ->default(fn () => auth()->id())
                                     ->disabled()
                                     ->dehydrated()
                                     ->required(),
@@ -88,26 +86,26 @@ class NilaiPegawaiForm
                         // Untuk mode EDIT (single)
                         Select::make('user_id')
                             ->label('Nama Pegawai (Yang Dinilai)')
-                            ->options(function (Get $get) {
-                                return self::getAvailableUsers($get);
+                            ->options(function (Get $get, ?NilaiPegawai $record): array {
+                                return self::getAvailableUsers($get, $record);
                             })
                             ->searchable()
                             ->preload()
-                            ->required(fn(string $operation) => $operation === 'edit')
-                            ->hidden(fn(string $operation) => $operation === 'create')
+                            ->required(fn (string $operation) => $operation === 'edit')
+                            ->hidden(fn (string $operation) => $operation === 'create')
                             ->live(),
 
                         // Untuk mode CREATE (multiple)
                         Select::make('user_ids')
                             ->label('Nama Pegawai (Yang Dinilai)')
                             ->multiple()
-                            ->options(function (Get $get) {
+                            ->options(function (Get $get): array {
                                 return self::getAvailableUsers($get);
                             })
                             ->searchable()
                             ->preload()
-                            ->required(fn(string $operation) => $operation === 'create')
-                            ->hidden(fn(string $operation) => $operation === 'edit')
+                            ->required(fn (string $operation) => $operation === 'create')
+                            ->hidden(fn (string $operation) => $operation === 'edit')
                             ->live(),
                     ])->collapsible(),
 
@@ -136,30 +134,43 @@ class NilaiPegawaiForm
             ]);
     }
 
-    private static function getAvailableUsers(Get $get): array
+    private static function getAvailableUsers(Get $get, ?NilaiPegawai $record = null): array
     {
         $penilaiId = $get('penilai_id');
         $bulan = $get('bulan');
         $tahun = $get('tahun');
 
-        if (!$penilaiId) {
+        if (! $penilaiId) {
             return [];
         }
 
         $query = User::role('pegawai')
             ->where('id', '!=', $penilaiId)
             ->where('is_active', true)
-            ->whereDoesntHave('nilaiPegawais', function ($q) use ($penilaiId, $bulan, $tahun) {
+            ->whereDoesntHave('nilaiPegawais', function ($q) use ($penilaiId, $bulan, $tahun, $record) {
                 if ($bulan && $tahun) {
                     $q->where('bulan', $bulan)
                         ->where('tahun', $tahun)
                         ->where('penilai_id', $penilaiId);
+
+                    if ($record?->exists) {
+                        $q->where('id', '!=', $record->id);
+                    }
                 } else {
                     $q->whereRaw('1 = 0');
                 }
             });
 
-        return $query->pluck('name', 'id')->toArray();
+        $options = $query->orderBy('name')->pluck('name', 'id')->toArray();
+
+        if ($record?->user_id && ! array_key_exists($record->user_id, $options)) {
+            $currentUser = User::find($record->user_id);
+            if ($currentUser) {
+                $options[$currentUser->id] = $currentUser->name;
+            }
+        }
+
+        return $options;
     }
 
     private static function getKomponenNilaiSection(string $title, ?string $userId): Section

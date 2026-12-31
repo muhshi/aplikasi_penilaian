@@ -1,249 +1,323 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
-@import './custom.css';
 
 @source '../../../../app/Filament/**/*';
+@source '../../../../app/Livewire/**/*';
 @source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/views/livewire/**/*';
 
-@theme {
-    --color-primary-50: #f0f7ff;
-    --color-primary-100: #e0effe;
-    --color-primary-200: #bae0fd;
-    --color-primary-300: #7cc8fb;
-    --color-primary-400: #38a9f8;
-    --color-primary-500: #0e8ce9;
-    --color-primary-600: #026dc3;
-    --color-primary-700: #03579e;
-    --color-primary-800: #064b83;
-    --color-primary-900: #0a3f6d;
-    --color-primary-950: #0a2540;
+/* ==========================================================================
+   BPS Kabupaten Demak — Institutional Filament v5 Design System (Portal CKP)
+   Variant: BPS Tri-Color Clean (Light + Dark full parity, zero !important wars)
+   ========================================================================== */
+
+:root {
+    /* Workspace Surfaces */
+    --bps-bg: #f3f5f8;
+    --bps-surface: #ffffff;
+    --bps-surface-subtle: #f8fafc;
+    --bps-border: #e2e8f0;
+    --bps-border-strong: #cbd5e1;
+
+    /* Text Hierarchy */
+    --bps-text: #0f172a;
+    --bps-text-muted: #64748b;
+
+    /* Official BPS Tri-Color Identity */
+    --bps-blue: #005596;
+    --bps-blue-soft: #edf6fc;
+    --bps-green: #6cbe45;
+    --bps-orange: #f2911b;
+
+    /* Sidebar Tokens — BPS Tri-Color Clean (Light) */
+    --bps-sidebar-bg: #ffffff;
+    --bps-sidebar-border: #e2e8f0;
+    --bps-sidebar-text: #1e293b;
+    --bps-sidebar-muted: #64748b;
+    --bps-sidebar-hover: #f1f5f9;
+    --bps-sidebar-active-bg: #edf6fc;
+    --bps-sidebar-active-text: #005596;
+    --bps-sidebar-accent: var(--bps-orange);
+
+    /* Concentric Radii & Layered Elevation */
+    --bps-radius-card: 0.875rem;   /* 14px */
+    --bps-radius-item: 0.5625rem;  /* 9px */
+    --bps-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
 }
 
-/* --- GOVERNMENT STYLE DESIGN SYSTEM --- */
+.dark {
+    --bps-bg: #0b1120;
+    --bps-surface: #111827;
+    --bps-surface-subtle: #162033;
+    --bps-border: #1f2937;
+    --bps-border-strong: #334155;
 
-/* 1. GLOBAL LAYOUT & TYPOGRAPHY */
-body {
-    @apply antialiased transition-colors duration-300;
-    background-color: #F4F7FA !important;
-    /* Soft Gray Background */
-    color: #1F2937;
-    /* Dark Gray Text */
-    font-family: 'Inter', sans-serif;
+    --bps-text: #f8fafc;
+    --bps-text-muted: #94a3b8;
+
+    --bps-sidebar-bg: #0f172a;
+    --bps-sidebar-border: rgba(148, 163, 184, 0.14);
+    --bps-sidebar-text: #e2e8f0;
+    --bps-sidebar-muted: #94a3b8;
+    --bps-sidebar-hover: rgba(255, 255, 255, 0.06);
+    --bps-sidebar-active-bg: rgba(56, 189, 248, 0.14);
+    --bps-sidebar-active-text: #f8fafc;
+    --bps-sidebar-accent: var(--bps-orange);
+
+    --bps-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-.dark body {
-    background-color: #0F172A !important;
+/* 1. Typography & Font Smoothing */
+html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
-/* 2. SIDEBAR (Navy Professional) */
-html body .fi-sidebar {
-    background-color: #0F2A3F !important;
-    /* Navy #0F2A3F */
-    border-right: 1px solid rgba(255, 255, 255, 0.05);
+.fi-body {
+    background-color: var(--bps-bg);
 }
 
-/* Sidebar Branding Area */
-html body .fi-sidebar-header {
-    background-color: #0F2A3F !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+.fi-header-heading,
+.fi-section-header-heading {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
 }
 
-/* Menu Items - Default (Inactive) */
-html body .fi-sidebar-item-button:not(.fi-active) .fi-sidebar-item-label,
-html body .fi-sidebar-item-button:not(.fi-active) svg {
-    color: #E2E8F0 !important;
-    /* Soft White */
-    font-weight: 500 !important;
+/* Tabular numerals for aligned counters, NIPs, scores, and percentages */
+.fi-wi-stats-overview-stat-value,
+.fi-ta-cell,
+.bps-tabular {
+    font-variant-numeric: tabular-nums;
 }
 
-html body .fi-sidebar-item-button:not(.fi-active):hover {
-    background-color: rgba(255, 255, 255, 0.08) !important;
-    color: #FFFFFF !important;
+/* 2. Sidebar Shell with Vertical BPS Tri-Color Identity Rail (4px) */
+.fi-sidebar {
+    background-color: var(--bps-sidebar-bg) !important;
+    background-image: linear-gradient(
+        180deg,
+        var(--bps-blue) 0% 38%,
+        var(--bps-green) 38% 70%,
+        var(--bps-orange) 70% 100%
+    );
+    background-size: 4px 100%;
+    background-repeat: no-repeat;
+    background-position: left top;
+    padding-inline-start: 4px;
+    border-inline-end: 1px solid var(--bps-sidebar-border);
+    box-shadow: none;
 }
 
-/* Menu Items - Active (Highlight) */
-html body .fi-sidebar-item-button.fi-active {
-    background-color: #1F4E79 !important;
-    /* Primary Blue Highlight */
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+.fi-sidebar-header {
+    background-color: transparent !important;
+    border-bottom: 1px solid var(--bps-sidebar-border);
+    box-shadow: none !important;
 }
 
-html body .fi-sidebar-item-button.fi-active .fi-sidebar-item-label,
-html body .fi-sidebar-item-button.fi-active svg {
-    color: #FFFFFF !important;
-    /* White Text on Blue */
-    font-weight: 700 !important;
+.bps-brand-name {
+    color: var(--bps-blue);
 }
 
-/* Group Labels */
-html body .fi-sidebar-group-label span {
-    color: #94A3B8 !important;
-    /* Muted Slate */
-    font-weight: 600 !important;
-    font-size: 0.75rem !important;
+.dark .bps-brand-name {
+    color: #f8fafc;
+}
+
+.bps-brand-subtitle {
+    color: var(--bps-sidebar-muted);
+}
+
+.fi-sidebar-group-label {
+    color: var(--bps-sidebar-muted) !important;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
 }
 
-/* 3. CARD STYLING (The "Government Clean" Look) */
-/* Target Widgets, Tables, and Forms containers */
+.fi-sidebar-item-btn {
+    border-radius: var(--bps-radius-item);
+    transition-property: background-color, color;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+}
+
+.fi-sidebar-item-label {
+    color: var(--bps-sidebar-text);
+    font-weight: 500;
+}
+
+.fi-sidebar-item-btn .fi-icon {
+    color: var(--bps-sidebar-muted);
+}
+
+.fi-sidebar-item-btn:hover {
+    background-color: var(--bps-sidebar-hover) !important;
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
+    background-color: var(--bps-sidebar-active-bg) !important;
+    box-shadow: inset 3px 0 0 var(--bps-sidebar-accent);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-label,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-icon {
+    color: var(--bps-sidebar-active-text) !important;
+    font-weight: 600;
+}
+
+/* Hide brand text cleanly when desktop sidebar is collapsed */
+.fi-sidebar:not(.fi-sidebar-open) .bps-brand-text {
+    display: none;
+}
+
+/* 3. Topbar Clean Elevation */
+.fi-topbar {
+    background-color: color-mix(in srgb, var(--bps-surface) 92%, transparent) !important;
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--bps-border);
+    box-shadow: none !important;
+}
+
+/* 4. Cards, Sections, Stats Widgets & Tables */
 .fi-section,
-.fi-wi-widget .fi-section,
-.fi-ta-ctn {
-    background-color: #FFFFFF !important;
-    border: 1px solid #E9EEF3 !important;
-    /* Subtle Border */
-    border-radius: 16px !important;
-    /* Modern Rounded */
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02), 0 2px 4px -1px rgba(0, 0, 0, 0.02) !important;
-    /* Soft Shadow */
-    padding: 0 !important;
-    /* Reset padding, handle internally */
-    margin-bottom: 1.5rem !important;
-    /* Spacing 24px-32px approx */
+.fi-ta-ctn,
+.fi-wi-stats-overview-stat {
+    background-color: var(--bps-surface);
+    border-radius: var(--bps-radius-card);
+    border: 1px solid var(--bps-border);
+    box-shadow: var(--bps-shadow-card);
 }
 
-/* Internal content padding */
-.fi-section-content,
-.fi-ta-content {
-    padding: 1.5rem !important;
-    /* 24px Padding */
+.fi-wi-stats-overview-stat {
+    transition-property: border-color, box-shadow;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
 }
 
-/* Wrapper Spacing (Gap antar widget) */
-.fi-wi-widget-ctn {
-    gap: 2rem !important;
-    /* 32px Spacing */
+.fi-wi-stats-overview-stat:hover {
+    border-color: var(--bps-border-strong);
 }
 
-/* 4. KPI CARDS (Stats Overview) */
-/* Top Accent Line & Layout */
-.fi-wi-stats-overview-stat-ctn {
-    background-color: #FFFFFF !important;
-    border: 1px solid #E9EEF3 !important;
-    border-radius: 16px !important;
-    padding: 1.5rem !important;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.02) !important;
-    position: relative;
+/* Subtle BPS tri-color top accents on Stats Overview cards (Light mode) */
+html:not(.dark) .fi-wi-stats-overview-stat:nth-child(4n + 1) {
+    border-top: 3px solid var(--bps-blue);
+}
+
+html:not(.dark) .fi-wi-stats-overview-stat:nth-child(4n + 2) {
+    border-top: 3px solid var(--bps-green);
+}
+
+html:not(.dark) .fi-wi-stats-overview-stat:nth-child(4n + 3) {
+    border-top: 3px solid var(--bps-orange);
+}
+
+html:not(.dark) .fi-wi-stats-overview-stat:nth-child(4n + 4) {
+    border-top: 3px solid #0284c7;
+}
+
+/* Table Header & Row Polish */
+.fi-ta-table thead th {
+    background-color: var(--bps-surface-subtle);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.fi-ta-row {
+    transition-property: background-color;
+    transition-duration: 120ms;
+    transition-timing-function: ease-out;
+}
+
+/* Tactile Buttons (Scoped transitions, no transition: all) */
+.fi-btn {
+    border-radius: var(--bps-radius-item);
+    transition-property: background-color, border-color, color, box-shadow, transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+}
+
+.fi-btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+/* 5. Monitoring Matrix Sticky & Tokenized Table */
+.bps-matrix-card {
+    background-color: var(--bps-surface);
+    border: 1px solid var(--bps-border);
+    border-radius: var(--bps-radius-card);
+    box-shadow: var(--bps-shadow-card);
     overflow: hidden;
 }
 
-/* Aksen Warna-Warni Top Border (Simulasi dengan ::before atau border-top normal) */
-/* Kita gunakan border-top langsung pada cardnya jika memungkinkan, 
-   tapi karena Filament me-render banyak card sekaligus, kita target genericnya dulu */
-.fi-wi-stats-overview-stat-ctn {
-    border-top: 4px solid #1F4E79 !important;
-    /* Default Primary */
+.bps-matrix-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
-/* KPI Typography */
-.fi-wi-stats-overview-stat-value {
-    font-size: 2rem !important;
-    font-weight: 800 !important;
-    color: #1F2937 !important;
-    margin-bottom: 0.5rem;
+.bps-matrix-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.8125rem;
+    color: var(--bps-text);
 }
 
-.fi-wi-stats-overview-stat-label {
-    color: #64748B !important;
-    /* Slate 500 */
-    font-size: 0.875rem !important;
-    font-weight: 500 !important;
+.bps-matrix-table th,
+.bps-matrix-table td {
+    border-bottom: 1px solid var(--bps-border);
+    border-right: 1px solid var(--bps-border);
+    padding: 0.55rem 0.75rem;
+    white-space: nowrap;
 }
 
-.fi-wi-stats-overview-stat-description {
-    font-size: 0.875rem !important;
-    color: #64748B !important;
-}
-
-
-/* 5. TABLES (Resources: Pegawai, Nilai, dll) */
-.fi-ta-header-ctn {
-    background-color: #F1F5F9 !important;
-    /* Soft Header Bg */
-    border-bottom: 1px solid #E9EEF3 !important;
-    padding: 1rem 1.5rem !important;
-    border-top-left-radius: 16px;
-    border-top-right-radius: 16px;
-}
-
-.fi-ta-header-cell {
-    background-color: #F8FAFC !important;
-    color: #475569 !important;
-    font-weight: 700 !important;
+.bps-matrix-table thead th {
+    background-color: var(--bps-surface-subtle);
+    color: var(--bps-text-muted);
+    font-size: 0.7rem;
+    font-weight: 700;
     text-transform: uppercase;
-    font-size: 0.75rem !important;
-    letter-spacing: 0.05em;
-    padding: 1rem !important;
+    letter-spacing: 0.04em;
+    text-align: center;
 }
 
-.fi-ta-cell {
-    padding: 1rem !important;
-    color: #334155 !important;
+.bps-matrix-table tbody tr:hover td {
+    background-color: var(--bps-sidebar-hover);
 }
 
-/* 6. BUTTONS */
-.fi-btn-primary {
-    background-color: #1F4E79 !important;
-    /* Primary Blue */
-    border-radius: 8px !important;
-    font-weight: 600 !important;
+.bps-matrix-table .bps-sticky-no {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    width: 3rem;
+    min-width: 3rem;
+    text-align: center;
+    background-color: var(--bps-surface);
 }
 
-.fi-btn-primary:hover {
-    background-color: #163A5E !important;
+.bps-matrix-table .bps-sticky-name {
+    position: sticky;
+    left: 3rem;
+    z-index: 2;
+    min-width: 14rem;
+    max-width: 18rem;
+    text-align: left;
+    background-color: var(--bps-surface);
+    box-shadow: 2px 0 6px -3px rgba(15, 23, 42, 0.12);
 }
 
-.fi-btn-color-success {
-    background-color: #16A34A !important;
-    color: white !important;
+.bps-matrix-table thead .bps-sticky-no,
+.bps-matrix-table thead .bps-sticky-name {
+    z-index: 3;
+    background-color: var(--bps-surface-subtle);
 }
 
-/* 7. FORM INPUTS */
-.fi-input {
-    border-color: #CBD5E1 !important;
-    border-radius: 8px !important;
+.bps-matrix-table tfoot td {
+    background-color: var(--bps-surface-subtle);
+    font-weight: 600;
+    font-size: 0.75rem;
 }
 
-.fi-input:focus {
-    border-color: #1F4E79 !important;
-    box-shadow: 0 0 0 2px #1F4E79 !important;
-}
-
-/* 8. WIDGET LOGO & HEADER FIXES from previous task */
-html body .fi-sidebar-header {
-    height: auto !important;
-    min-height: 4rem !important;
-    overflow: hidden !important;
-}
-
-html body .fi-sidebar-header .fi-logo {
-    height: 100% !important;
-    max-height: 3.5rem !important;
-    width: 100% !important;
-    overflow: hidden !important;
-}
-
-/* 9. WIDGET HEIGHT LOCK (Legacy Support) */
-/* Tetap support inline style PHP */
-.fi-wi-widget[style*="height"] .fi-section,
-.fi-wi-table .fi-section,
-.fi-wi-chart .fi-section {
-    height: 100% !important;
-    min-height: 100% !important;
-    flex: 1 !important;
-    display: flex !important;
-    flex-direction: column !important;
-}
-
-/* Bar Chart Canvas Fit */
-.fi-wi-chart canvas {
-    max-height: 300px !important;
-    width: 100% !important;
-}
-
-/* 10. Dashboard Header Title */
-.fi-header-heading {
-    color: #1F2937 !important;
-    font-weight: 800 !important;
-    font-size: 1.5rem !important;
+.bps-matrix-table tfoot .bps-sticky-no,
+.bps-matrix-table tfoot .bps-sticky-name {
+    background-color: var(--bps-surface-subtle);
 }

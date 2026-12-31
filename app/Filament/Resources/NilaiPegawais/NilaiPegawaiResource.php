@@ -10,6 +10,7 @@ use App\Filament\Resources\NilaiPegawais\Tables\NilaiPegawaisTable;
 use App\Filament\Resources\NilaiPegawais\Widgets\NilaiPegawaiRekapWidget;
 use App\Models\NilaiPegawai;
 use BackedEnum;
+use UnitEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -20,9 +21,17 @@ class NilaiPegawaiResource extends Resource
 {
     protected static ?string $model = NilaiPegawai::class;
 
+    protected static ?string $modelLabel = 'Nilai Pegawai';
+
+    protected static ?string $pluralModelLabel = 'Nilai Pegawai';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Penilaian Kinerja';
+
+    protected static ?string $navigationLabel = 'Nilai Pegawai';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {

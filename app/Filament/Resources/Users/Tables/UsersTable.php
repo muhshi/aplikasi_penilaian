@@ -2,14 +2,18 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Tables\Table;
-use Filament\Actions\BulkAction;
 use Filament\Forms\Components\Select;
-use Spatie\Permission\Models\Role;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
+use Spatie\Permission\Models\Role;
 
 class UsersTable
 {
@@ -17,40 +21,53 @@ class UsersTable
     {
         return $table
             ->columns([
-                \Filament\Tables\Columns\TextColumn::make('name')
+                TextColumn::make('name')
                     ->label('Nama')
-                    ->searchable(),
-                \Filament\Tables\Columns\TextColumn::make('email')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('email')
                     ->label('Email')
                     ->searchable(),
-                \Filament\Tables\Columns\ToggleColumn::make('is_active')
-                    ->label('Aktif'),
-                \Filament\Tables\Columns\TextColumn::make('roles.name')
+                ToggleColumn::make('is_active')
+                    ->label('Aktif')
+                    ->disabled(fn ($record): bool => $record->id === auth()->id()),
+                TextColumn::make('roles.name')
                     ->label('Peran')
                     ->badge()
                     ->searchable(),
-                \Filament\Tables\Columns\TextColumn::make('created_at')
+                TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                TernaryFilter::make('is_active')
+                    ->label('Status Akun')
+                    ->placeholder('Semua')
+                    ->trueLabel('Aktif')
+                    ->falseLabel('Pensiun / Nonaktif')
+                    ->default(true),
+                SelectFilter::make('roles')
+                    ->label('Peran')
+                    ->relationship('roles', 'name')
+                    ->multiple()
+                    ->preload(),
             ])
-            ->actions([
+            ->recordActions([
                 EditAction::make(),
             ])
-            ->bulkActions([
+            ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                     BulkAction::make('assign_roles')
                         ->label('Assign Role Massal')
                         ->icon('heroicon-o-users')
+                        ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') ?? false)
                         ->form([
                             Select::make('role_ids')
                                 ->label('Pilih Role')
                                 ->multiple()
-                                ->options(Role::pluck('name', 'id')->toArray())
+                                ->options(fn (): array => Role::pluck('name', 'id')->toArray())
                                 ->required(),
                         ])
                         ->action(function (Collection $records, array $data): void {

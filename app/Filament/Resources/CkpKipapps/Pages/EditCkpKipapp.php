@@ -16,4 +16,17 @@ class EditCkpKipapp extends EditRecord
             DeleteAction::make(),
         ];
     }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $user = auth()->user();
+
+        if (! $user?->hasRole('super_admin')) {
+            $data['user_id'] = ($user?->hasRole('ketua_tim') && $this->record?->user_id)
+                ? $this->record->user_id
+                : auth()->id();
+        }
+
+        return $data;
+    }
 }

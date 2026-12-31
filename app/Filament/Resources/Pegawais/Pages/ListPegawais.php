@@ -20,6 +20,7 @@ class ListPegawais extends ListRecords
                 ->label('Sync dari Sipetra')
                 ->icon('heroicon-o-arrow-path')
                 ->color('info')
+                ->visible(fn (): bool => auth()->user()?->hasRole('super_admin') ?? false)
                 ->requiresConfirmation()
                 ->modalHeading('Sinkronisasi Pegawai dari SIPETRA')
                 ->modalDescription('Mengambil data terbaru seluruh pegawai dari server SIPETRA dan memperbarui daftar pegawai.')

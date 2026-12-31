@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Models\PeriodeTahun;
+use App\Support\PeriodeHelper;
 
 class PeriodeTahunObserver
 {
@@ -11,19 +12,19 @@ class PeriodeTahunObserver
      */
     public function saving(PeriodeTahun $periodeTahun): void
     {
-        // Jika periode_tahun ini diset menjadi aktif
         if ($periodeTahun->is_active) {
-            // Nonaktifkan semua periode_tahun yang lain
-            PeriodeTahun::where('id', '!=', $periodeTahun->id)->update(['is_active' => false]);
+            PeriodeTahun::query()
+                ->when($periodeTahun->exists, fn ($query) => $query->where('id', '!=', $periodeTahun->id))
+                ->update(['is_active' => false]);
         }
     }
 
     /**
-     * Handle the PeriodeTahun "updated" event.
+     * Handle the PeriodeTahun "saved" event.
      */
-    public function updated(PeriodeTahun $periodeTahun): void
+    public function saved(PeriodeTahun $periodeTahun): void
     {
-        //
+        PeriodeHelper::clearCache();
     }
 
     /**
@@ -31,22 +32,6 @@ class PeriodeTahunObserver
      */
     public function deleted(PeriodeTahun $periodeTahun): void
     {
-        //
-    }
-
-    /**
-     * Handle the PeriodeTahun "restored" event.
-     */
-    public function restored(PeriodeTahun $periodeTahun): void
-    {
-        //
-    }
-
-    /**
-     * Handle the PeriodeTahun "force deleted" event.
-     */
-    public function forceDeleted(PeriodeTahun $periodeTahun): void
-    {
-        //
+        PeriodeHelper::clearCache();
     }
 }

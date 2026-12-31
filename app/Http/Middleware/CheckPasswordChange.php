@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Filament\Notifications\Notification;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -15,8 +16,10 @@ class CheckPasswordChange
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (auth()->check() && auth()->user()->must_change_password) {
-            \Filament\Notifications\Notification::make()
+        $user = auth()->user();
+
+        if ($user && $user->must_change_password && blank($user->sipetra_id)) {
+            Notification::make()
                 ->title('Keamanan Akun')
                 ->body('Anda menggunakan password default. Harap segera ganti password Anda.')
                 ->warning()

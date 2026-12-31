@@ -3,31 +3,50 @@
 namespace App\Filament\Widgets;
 
 use App\Models\NilaiPegawai;
+use App\Support\PeriodeHelper;
 use BezhanSalleh\FilamentShield\Traits\HasWidgetShield;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
-use Illuminate\Support\Carbon;
 
 /**
- * Menampilkan ringkasan distribusi nilai pegawai bulan ini dalam bentuk Chart Pie.
- * Membantu pimpinan melihat sebaran performa secara visual.
+ * Menampilkan distribusi predikat kinerja pegawai aktif berdasarkan rata-rata nilai akhir
+ * per pegawai pada periode terpilih dalam bentuk grafik batang (bar chart).
  */
 class NilaiDistributionChart extends ChartWidget
 {
-    use InteractsWithPageFilters;
     use HasWidgetShield;
-
-    protected ?string $heading = 'Distribusi Predikat Kinerja';
+    use InteractsWithPageFilters;
 
     protected static ?int $sort = 3;
 
-    public function getExtraAttributes(): array
+    protected ?string $maxHeight = '280px';
+
+    /**
+     * @return array{tahun: int, bulan: string|int, nama_bulan: string, aliases: array<int, string>}
+     */
+    protected function resolveFilterPeriod(): array
     {
+        $tahun = (int) ($this->pageFilters['tahun'] ?? PeriodeHelper::activeYear());
+        $bulan = $this->pageFilters['bulan'] ?? null;
+
+        if ($bulan === null || $bulan === '') {
+            $bulan = PeriodeHelper::defaultPeriodForYear($tahun, excludeAnnual: true);
+        }
+
         return [
-            'style' => 'height: 400px !important; min-height: 400px !important; overflow: hidden;',
+            'tahun' => $tahun,
+            'bulan' => $bulan,
+            'nama_bulan' => PeriodeHelper::formatPeriodLabel($bulan),
+            'aliases' => PeriodeHelper::monthAliases($bulan),
         ];
     }
 
+    public function getHeading(): ?string
+    {
+        $period = $this->resolveFilterPeriod();
+
+        return "Distribusi Predikat Kinerja ({$period['nama_bulan']})";
+    }
 
     protected function getType(): string
     {
@@ -36,25 +55,16 @@ class NilaiDistributionChart extends ChartWidget
 
     protected function getData(): array
     {
-        $bulan = $this->filters['bulan'] ?? null;
-        $tahun = $this->filters['tahun'] ?? null;
+        $period = $this->resolveFilterPeriod();
 
-        // Fallback jika filter kosong
-        if (!$bulan || !$tahun) {
-            $latestRecord = NilaiPegawai::orderByDesc('tahun')->orderByDesc('bulan')->first();
-            $bulan = $bulan ?? $latestRecord?->bulan ?? Carbon::now()->month;
-            $tahun = $tahun ?? $latestRecord?->tahun ?? Carbon::now()->year;
-        }
-
-        $tahun = (int) $tahun;
-
-        $namaBulan = is_numeric($bulan) ? Carbon::create()->month((int)$bulan)->translatedFormat('F') : $bulan;
-        $this->heading = "Distribusi Predikat Kinerja ($namaBulan)";
-
-        // Ambil data nilai pegawai hanya pada bulan & tahun terpilih
-        $data = NilaiPegawai::where('bulan', $bulan)
-            ->where('tahun', $tahun)
+        $rows = NilaiPegawai::query()
+            ->selectRaw('user_id, AVG(nilai_akhir) as avg_nilai')
+            ->whereIn('bulan', $period['aliases'])
+            ->where('tahun', $period['tahun'])
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->groupBy('user_id')
             ->get();
+
         $counts = [
             'Sangat Baik' => 0,
             'Baik' => 0,
@@ -62,17 +72,18 @@ class NilaiDistributionChart extends ChartWidget
             'Kurang' => 0,
         ];
 
-        // Kategorikan setiap nilai pegawai ke kelompok predikatnya
-        foreach ($data as $record) {
-            $avg = (float) $record->nilai_akhir;
-            if ($avg >= 90)
+        foreach ($rows as $row) {
+            $avg = min((float) $row->avg_nilai, 100.0);
+
+            if ($avg >= 90) {
                 $counts['Sangat Baik']++;
-            elseif ($avg >= 75)
+            } elseif ($avg >= 75) {
                 $counts['Baik']++;
-            elseif ($avg >= 60)
+            } elseif ($avg >= 60) {
                 $counts['Cukup']++;
-            else
+            } else {
                 $counts['Kurang']++;
+            }
         }
 
         return [
@@ -81,12 +92,12 @@ class NilaiDistributionChart extends ChartWidget
                     'label' => 'Jumlah Pegawai',
                     'data' => array_values($counts),
                     'backgroundColor' => [
-                        '#0D9488', // Sangat Baik (Teal-Green)
-                        '#2563EB', // Baik (Ocean Blue)
-                        '#D97706', // Cukup (Amber-Gold)
-                        '#DC2626', // Kurang (Coral-Red)
+                        '#2E8B57', // Sangat Baik
+                        '#005596', // Baik (BPS Blue)
+                        '#F2911B', // Cukup (BPS Orange)
+                        '#E11D48', // Kurang
                     ],
-                    'borderRadius' => 2,
+                    'borderRadius' => 4,
                 ],
             ],
             'labels' => array_keys($counts),
@@ -96,10 +107,9 @@ class NilaiDistributionChart extends ChartWidget
     protected function getOptions(): array
     {
         return [
-            'maintainAspectRatio' => false,
             'plugins' => [
                 'legend' => [
-                    'display' => false, // Bar chart labels are on X axis
+                    'display' => false,
                 ],
             ],
             'scales' => [
@@ -112,5 +122,4 @@ class NilaiDistributionChart extends ChartWidget
             ],
         ];
     }
-
 }

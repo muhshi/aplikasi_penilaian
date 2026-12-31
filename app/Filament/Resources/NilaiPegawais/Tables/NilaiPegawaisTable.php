@@ -10,13 +10,32 @@ use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\DB;
 
 class NilaiPegawaisTable
 {
     public static function configure(Table $table): Table
     {
-        $totalPenilai = User::role('ketua_tim')->count();
+        $totalPenilai = User::role('ketua_tim')
+            ->where('is_active', true)
+            ->count();
+
+        /** @var array<string, int>|null $penilaiCountMap */
+        $penilaiCountMap = null;
+
+        $resolvePenilaiCount = static function ($record) use (&$penilaiCountMap): int {
+            if ($penilaiCountMap === null) {
+                $penilaiCountMap = NilaiPegawai::query()
+                    ->selectRaw('user_id, bulan, tahun, COUNT(DISTINCT penilai_id) as total')
+                    ->groupBy('user_id', 'bulan', 'tahun')
+                    ->get()
+                    ->mapWithKeys(static fn ($row): array => [
+                        "{$row->user_id}|{$row->bulan}|{$row->tahun}" => (int) $row->total,
+                    ])
+                    ->all();
+            }
+
+            return $penilaiCountMap["{$record->user_id}|{$record->bulan}|{$record->tahun}"] ?? 0;
+        };
 
         return $table
             ->columns([
@@ -29,10 +48,10 @@ class NilaiPegawaisTable
                     ->searchable()
                     ->sortable()
                     ->default('-')
-                    ->visible(fn() => auth()->user()?->hasAnyRole(['super_admin', 'ketua_tim'])),
+                    ->visible(fn () => auth()->user()?->hasAnyRole(['super_admin', 'ketua_tim'])),
                 TextColumn::make('bulan')
                     ->label('Periode')
-                    ->formatStateUsing(fn($state): string => match ((string) $state) {
+                    ->formatStateUsing(fn ($state): string => match ((string) $state) {
                         '1', '01' => 'Januari',
                         '2', '02' => 'Februari',
                         '3', '03' => 'Maret',
@@ -81,38 +100,34 @@ class NilaiPegawaisTable
                     ->alignCenter(),
                 TextColumn::make('progres_penilai')
                     ->label('Progres')
-                    ->getStateUsing(function ($record) use ($totalPenilai) {
-                        $jumlah = NilaiPegawai::where('user_id', $record->user_id)
-                            ->where('bulan', $record->bulan)
-                            ->where('tahun', $record->tahun)
-                            ->distinct('penilai_id')
-                            ->count('penilai_id');
+                    ->getStateUsing(function ($record) use ($totalPenilai, $resolvePenilaiCount): string {
+                        $jumlah = $resolvePenilaiCount($record);
+
                         return $jumlah . '/' . $totalPenilai;
                     })
                     ->badge()
-                    ->color(function ($record) use ($totalPenilai) {
-                        $jumlah = NilaiPegawai::where('user_id', $record->user_id)
-                            ->where('bulan', $record->bulan)
-                            ->where('tahun', $record->tahun)
-                            ->distinct('penilai_id')
-                            ->count('penilai_id');
+                    ->color(function ($record) use ($totalPenilai, $resolvePenilaiCount): string {
+                        $jumlah = $resolvePenilaiCount($record);
 
-                        if ($jumlah >= $totalPenilai) return 'success';
-                        if ($jumlah > 0) return 'warning';
+                        if ($totalPenilai > 0 && $jumlah >= $totalPenilai) {
+                            return 'success';
+                        }
+
+                        if ($jumlah > 0) {
+                            return 'warning';
+                        }
+
                         return 'danger';
                     }),
                 TextColumn::make('status_final')
                     ->label('Status')
-                    ->getStateUsing(function ($record) use ($totalPenilai) {
-                        $jumlah = NilaiPegawai::where('user_id', $record->user_id)
-                            ->where('bulan', $record->bulan)
-                            ->where('tahun', $record->tahun)
-                            ->distinct('penilai_id')
-                            ->count('penilai_id');
-                        return $jumlah >= $totalPenilai ? 'Lengkap' : 'Belum Lengkap';
+                    ->getStateUsing(function ($record) use ($totalPenilai, $resolvePenilaiCount): string {
+                        $jumlah = $resolvePenilaiCount($record);
+
+                        return ($totalPenilai > 0 && $jumlah >= $totalPenilai) ? 'Lengkap' : 'Belum Lengkap';
                     })
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'Lengkap' => 'success',
                         default => 'danger',
                     }),
@@ -131,7 +146,7 @@ class NilaiPegawaisTable
                     ->collapsible(),
                 Group::make('bulan')
                     ->label('Periode')
-                    ->getTitleFromRecordUsing(fn($record): string => match ((string) $record->bulan) {
+                    ->getTitleFromRecordUsing(fn ($record): string => match ((string) $record->bulan) {
                         '1', '01' => 'Januari',
                         '2', '02' => 'Februari',
                         '3', '03' => 'Maret',
@@ -156,12 +171,12 @@ class NilaiPegawaisTable
             ->filters([
                 //
             ])
-            ->actions(
+            ->recordActions(
                 auth()->user()?->hasAnyRole(['super_admin', 'ketua_tim']) ? [
                     EditAction::make(),
                 ] : []
             )
-            ->bulkActions(
+            ->toolbarActions(
                 auth()->user()?->hasAnyRole(['super_admin', 'ketua_tim']) ? [
                     BulkActionGroup::make([
                         DeleteBulkAction::make(),
